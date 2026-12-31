@@ -1,6 +1,6 @@
 .pt-root,.pt-dialog{--ink:#122e49;--hint:#52677d;--line:#dae3ec;--blue:#1758b5;--green:#067669;color:var(--ink);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}
 .pt-root{flex:1;min-height:0;overflow:auto;padding:20px clamp(12px,2vw,30px) 52px;background:#f2f5f9}
-.pt-container{max-width:1730px;margin:auto}
+.pt-container{width:100%;min-width:0;margin:auto}
 .pt-top,.pt-bar,.pt-tabs,.pt-filters,.pt-pager,.pt-dialog header,.pt-fields{display:flex;align-items:center;gap:10px}
 .pt-top,.pt-dialog header{justify-content:space-between;flex-wrap:wrap}
 .pt-top{margin-bottom:16px}
@@ -299,7 +299,7 @@
 }
 @media(max-height:600px){
  .workspace-body:has(.pt-root) .workspace-header>div:first-child{min-height:32px;padding:5px 12px}
- .workspace-body:has(.pt-root) .workspace-header>div:nth-child(2){display:none}
+ 
  .workspace-body:has(.pt-root) .workspace-header>div:has(>label){padding:5px 12px;flex-wrap:nowrap;gap:10px}
  .workspace-body:has(.pt-root) .workspace-header>div:has(>label)>:is(div,span){display:none}
  .workspace-body:has(.pt-root) .workspace-header>div:has(>label)>label{min-width:0;display:flex;align-items:center;white-space:nowrap}
@@ -307,3 +307,44 @@
  .workspace-body:has(.pt-root) .workspace-header>div:has(>label)>a{flex:none;padding:5px 8px;font-size:12px}
  .workspace-body:has(.pt-root) .workspace-header nav[aria-label="Project workspace"] a{padding:6px 10px}
 }
+
+/* The register stays mounted when expanded, keeping scope, filters and scroll position. */
+.pt-container[data-expanded=true] > :is(.pt-refs,.pt-suggested,.pt-tiles,.pt-summary),
+.pt-container[data-expanded=true] .pt-top p{display:none}
+.pt-container[data-expanded=true] .pt-head-actions button[aria-pressed=true]{color:#1055b7;background:#e5effe;border-color:#a1c6fa}
+.pt-container[data-expanded=true] .pt-table-wrap{max-height:calc(100dvh - 220px)}
+@container tracker (min-width:960px){
+ .pt-container>.pt-top>div:first-child{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+ .pt-container .pt-top h1{font-size:22px}
+ .pt-container .pt-refs label,.pt-container .pt-refs>div{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
+ .pt-container .pt-refs>div strong{flex:none}
+ .pt-container .pt-refs select,.pt-container .pt-refs>div span{width:100%;min-width:0;margin:0;padding-block:6px}
+ .pt-container .pt-tiles button{padding:8px 12px}
+ .pt-container .pt-tiles button strong{font-size:20px}
+ .pt-container .pt-summary summary{padding:7px 12px}
+ .pt-container .pt-tiles,.pt-container .pt-summary,.pt-container .pt-work{margin-block:8px}
+ .pt-container .pt-work[data-tree=true]{grid-template-columns:clamp(235px,18.2vw,330px) minmax(0,1fr)}
+ .pt-container .pt-register{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .pt-container .pt-register>*{grid-column:1/-1;min-width:0}
+ .pt-container .pt-register>.pt-location{grid-column:1;grid-row:1;border:0;padding:7px 12px}
+ .pt-container .pt-register>.pt-bar{grid-column:2;grid-row:1;padding:7px 12px;max-width:42vw}
+ .pt-container .pt-register>.pt-filters{padding:8px 12px;border-top:1px solid var(--line)}
+ .pt-container .pt-register>.pt-compare{padding:0 12px 8px}
+}
+@container tracker (min-width:960px) and (max-width:1750px){
+ .pt-work .pt-table :is(th,td){padding:7px 6px}
+ .pt-work .pt-table .pt-wrap{min-width:clamp(115px,9.5vw,190px)}
+ .pt-work .pt-table .pt-sticky{min-width:207px;width:18vw}
+ .pt-work .pt-table th{white-space:normal;line-height:1.3}
+ .pt-work .pt-table td:nth-child(7){white-space:normal;overflow-wrap:anywhere;min-width:82px}
+}
+@container tracker (min-width:960px) and (max-width:1400px){
+ .pt-work .pt-table :is(th,td){padding-inline:5px}
+ .pt-work .pt-table .pt-wrap{min-width:clamp(98px,7.5vw,112px)}
+ .pt-work .pt-table .pt-sticky{min-width:200px}
+}
+@container tracker (max-width:610px){
+ .pt-container .pt-head-actions{gap:5px}
+ .pt-container .pt-head-actions .pt-button{padding:7px;font-size:12px}
+}
+@media(max-height:520px){.pt-container[data-expanded=true] .pt-table-wrap{max-height:65vh}}

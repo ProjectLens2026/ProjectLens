@@ -1,16 +1,16 @@
 import { createClient } from './supabase/client';
 import { cloudId } from './controlWorkflow';
 import { validLibrary } from './scheduleFolders';
-import { scheduleOpenPath } from './versionBrowser';
+import { PROJECT_DASHBOARD } from './projectWorkspace';
 export interface UploadTarget {
     projectId: string;
     versionId: string;
     folderId: string | null;
 }
 export function scheduleUploadUrl(projectId: string, scope: string): string { return '/dashboard/upload?' + new URLSearchParams({ mode: 'existing', project: projectId, folder: scope === 'all' || scope === 'unfiled' ? '' : scope }).toString(); }
-export function uploadReturnPath(projectId: string, folderId: string | null, scheduleType?: string | null): string {
+export function uploadReturnPath(projectId: string, folderId: string | null): string {
     const query = new URLSearchParams({ project: cloudId(projectId), folder: folderId || 'unfiled' });
-    return scheduleOpenPath(scheduleType) + '?' + query.toString();
+    return PROJECT_DASHBOARD + '?' + query.toString();
 }
 /** Called after cloud saving, or to retry filing the SAME version. Never inserts another version. */
 export async function completeUploadDestination(target: UploadTarget): Promise<string> {
@@ -32,5 +32,5 @@ export async function completeUploadDestination(target: UploadTarget): Promise<s
         throw Error(error.message);
     if (!validLibrary(data) || !data.filing.some(f => f.version_id === version && f.folder_id === target.folderId))
         throw Error('Folder placement could not be verified. Retry filing this submission; do not upload another copy.');
-    return uploadReturnPath(target.projectId, target.folderId, row.schedule_type);
+    return uploadReturnPath(target.projectId, target.folderId);
 }

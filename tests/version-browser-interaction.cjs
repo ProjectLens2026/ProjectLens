@@ -58,6 +58,8 @@ Renderer.act(() => versions[0].props.onKeyDown({key:'Enter',target:versions[0],c
 Renderer.act(() => versions[0].findAllByType('button').find(b=>label(b)==='Open').props.onClick({stopPropagation(){}}))
 assert.equal(requests.length,4)
 for (const request of requests)assert.deepEqual(request,['p1','revision','/dashboard/tracker'])
+Renderer.act(() => versions[1].findAllByType('button').find(b=>label(b).includes('latest.xer')).props.onClick({stopPropagation(){}}))
+assert.deepEqual(requests.at(-1),['p1','latest','/dashboard/tracker'],'the clicked filename opens its own schedule, regardless of the selected row')
 assert.ok(tree.root.findAllByType('a').some(a => a.props.href === '/dashboard/upload?mode=existing&project=p1'))
 Renderer.act(() => tree.root.findAllByType('input').find(i => i.props.placeholder === 'Search…').props.onChange({ target: { value: 'older.xer' } }))
 versions = tree.root.findAllByType('tr').filter(r => r.props.tabIndex === 0)

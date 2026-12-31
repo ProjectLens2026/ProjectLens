@@ -1,6 +1,9 @@
 'use client'
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useVersionNavigation } from '@/components/VersionNavigation'
+import { workspaceVersion } from '@/lib/projectWorkspace'
 import clsx from 'clsx'
 import { usePermissions } from '@/lib/usePermissions'
 import {
@@ -193,7 +196,13 @@ export default function EnterpriseDashboard() {
 // =============================================================================
 function ProjectRow({ row }: { row: ProjectRowData }) {
   const { project, status, condition, healthScore } = row
-  const projectVersionsHref = `/dashboard/projects?projectId=${encodeURIComponent(project.id)}`
+  const router = useRouter()
+  const navigation = useVersionNavigation()
+  function openProject() {
+    setActiveProjectId(project.id)
+    setActiveVersionId(workspaceVersion(project)?.id || null)
+    router.push('/dashboard/schedules')
+  }
   const conditionColor =
     condition === 'Recovery Required' ? 'bg-red-500' :
     condition === 'Attention Needed' ? 'bg-amber-500' :
@@ -208,9 +217,9 @@ function ProjectRow({ row }: { row: ProjectRowData }) {
       </td>
       {/* Project name */}
       <td className="py-3 pr-3 min-w-[200px]">
-        <Link href={projectVersionsHref} className="text-slate-900 font-semibold hover:text-blue-600">
+        <button type="button" disabled={navigation.opening} onClick={openProject} className="text-left text-slate-900 font-semibold hover:text-blue-600">
           {project.name}
-        </Link>
+        </button>
         <div className="text-[10px] text-slate-500">{condition || '—'} · {healthScore}/100</div>
       </td>
       {/* Contract # */}
@@ -284,10 +293,10 @@ function ProjectRow({ row }: { row: ProjectRowData }) {
       </td>
       {/* View button */}
       <td className="py-3 pr-4 text-right">
-        <Link
-          href={projectVersionsHref}
+        <button type="button" disabled={navigation.opening}
+          onClick={openProject}
           className="text-blue-600 hover:text-blue-700 text-xs font-semibold"
-        >View →</Link>
+        >View →</button>
       </td>
     </tr>
   )

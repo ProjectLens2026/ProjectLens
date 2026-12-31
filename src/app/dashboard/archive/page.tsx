@@ -2,10 +2,11 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { workspaceVersion } from '@/lib/projectWorkspace'
 import {
   loadProjects, subscribeToProjects,
   setActiveProjectId, setActiveVersionId,
-  setProjectStatus, deleteProject, getLatestVersion,
+  setProjectStatus, deleteProject,
   getProjectStatus,
   Project, ProjectStatus,
 } from '@/lib/projectStore'
@@ -18,7 +19,7 @@ import {
 // Each row's Status column shows whether the project is Completed or Archived.
 //
 // Actions per project:
-//   • Open       → sets active project, opens its dashboard (historical view)
+//   • Open       → sets active project and opens Versions & uploads
 //   • Restore    → moves back to 'Active' status (sidebar gets the project back)
 //   • Delete     → soft delete (moves to Deleted Items)
 // =============================================================================
@@ -44,9 +45,8 @@ export default function ArchivePage() {
 
   function handleOpen(p: Project) {
     setActiveProjectId(p.id)
-    const latest = getLatestVersion(p)
-    if (latest) setActiveVersionId(latest.id)
-    router.push('/dashboard')
+    setActiveVersionId(workspaceVersion(p)?.id || null)
+    router.push('/dashboard/schedules')
   }
 
   function handleRestore(id: string) {

@@ -1,5 +1,5 @@
 'use client'
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {workspaceAccountLabel} from '@/lib/workspaceBranding'
 import ProjectControlBanner from './ProjectControlBanner'
 import {useScheduleFolders} from './ScheduleFoldersProvider'
@@ -7,7 +7,7 @@ import {scheduleUploadUrl} from '@/lib/uploadDestination'
 import Link from 'next/link'
 import {usePathname,useRouter} from 'next/navigation'
 import {useProjectWorkspace} from './useProjectWorkspace'
-import {PROJECT_TABS,workspaceTab,workspaceIdentity} from '@/lib/projectWorkspace'
+import {PROJECT_DASHBOARD,PROJECT_TABS,showScheduleSidebar,workspaceTab,workspaceIdentity} from '@/lib/projectWorkspace'
 import {compareScheduleVersions,scheduleDataDate,browserDate} from '@/lib/versionBrowser'
 import {useVersionNavigation} from './VersionNavigation'
 import {usePermissions} from '@/lib/usePermissions'
@@ -16,12 +16,91 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
  const folders=useScheduleFolders()
  const path=usePathname(),router=useRouter(),state=useProjectWorkspace(),navigation=useVersionNavigation(),permissions=usePermissions(),[error,setError]=useState('')
  const portfolio=path==='/dashboard/workspace',identity=permissions.user
- const {project,version}=state,tab=workspaceTab(path),info=project?workspaceIdentity(project):null,versions=(project?.versions||[]).filter((v:any)=>!v.deletedAt&&!v.archivedAt).slice().sort(compareScheduleVersions)
+ const {project}=state,tab=workspaceTab(path),info=project?workspaceIdentity(project):null
+ const dashboard=path===PROJECT_DASHBOARD, library=showScheduleSidebar(path)
+ const tabBar=useRef<HTMLElement>(null)
+ useEffect(()=>{
+   const nav=tabBar.current
+   const current=nav?.querySelector<HTMLElement>('a[aria-current="page"]')
+   if(!nav||!current)return
+   const viewport=nav.getBoundingClientRect(),item=current.getBoundingClientRect()
+   if(item.left<viewport.left||item.right>viewport.right)nav.scrollLeft+=item.left-viewport.left-12
+ },[tab])
+ const versions=(project?.versions||[]).filter((v:any)=>!v.deletedAt&&!v.archivedAt&&(!dashboard||v.scheduleType!=='fragnet')).sort(compareScheduleVersions)
+ const version=dashboard?versions.find((v:any)=>v.id===state.version?.id)||versions[0]:state.version
+ const optionLabels=versions.map((v:any)=>{
+   const day=scheduleDataDate(v)
+   return (day?browserDate(day):'Date unavailable')+' · '+(v.versionLabel||v.fileName||v.scheduleType||'Schedule')
+ })
+ const counts=new Map<string,number>()
+ for(const label of optionLabels)counts.set(label,(counts.get(label)||0)+1)
  async function signOut(){setError('');try{const result=await createClient().auth.signOut();if(result.error)throw result.error;router.replace('/login')}catch{setError('Sign out failed. Please retry.')}}
 
- return <header className="workspace-header shrink-0 bg-white border-b border-slate-200 print:hidden" data-navigation-controls><div className="flex flex-wrap items-center gap-4 px-5 py-3">{portfolio?<><Link href="/dashboard/workspace" aria-label="CPMreview Portfolio" className="flex items-center gap-3 font-bold text-lg text-white"><svg width="32" height="24" viewBox="0 0 44 32" aria-hidden="true"><rect width="32" height="5" rx="1" fill="#2563eb"/><rect y="9" width="44" height="5" rx="1" fill="#dc2626"/><rect y="18" width="26" height="5" rx="1" fill="#16a34a"/><rect y="27" width="36" height="5" rx="1" fill="#9ca3af"/></svg><span>CPM<span className="text-blue-400">review</span></span></Link><span className="text-xs">{identity?.orgName||identity?.company||user.company}</span></>:<Link href="/dashboard/workspace" className="text-sm text-blue-700">Portfolio</Link>}{info&&tab&&<span className="text-sm font-semibold text-slate-900">/ {info.name}</span>}<details className="relative ml-auto text-sm"><summary className="cursor-pointer">{workspaceAccountLabel(user,permissions.isPlatformOwner)}</summary><div className="absolute right-0 z-50 bg-white border rounded-lg shadow-lg p-2 w-52">{[['Profile','/dashboard/profile'],['Settings & members','/dashboard/settings'],['Help','/dashboard/help'],['Archived projects','/dashboard/projects?view=archived'],['Deleted items','/dashboard/projects?view=deleted']].map(([label,href])=><Link className="block p-2" key={href} href={href}>{label}</Link>)}{portfolio&&permissions.isPlatformOwner&&<Link className="block p-2" href="/dashboard/portfolio">Platform administration</Link>}<button className="p-2 text-red-700" onClick={signOut}>Sign out</button>{error&&<p role="alert">{error}</p>}</div></details></div>
- {!portfolio&&<div className="md:hidden px-5 pb-3"><Link className="text-blue-700 text-sm" href="/dashboard/workspace">Find or switch project</Link></div>}
- {tab&&<><div className="px-5 py-3 border-t border-slate-100 flex flex-wrap items-center gap-4"><div className="min-w-0"><h1 className="text-lg font-bold">{info?.name||'Select a project'}</h1>{info&&<p className="text-xs text-slate-500">Address: {info.address} · Stage: {info.stage} · {info.status}</p>}</div>{path!=='/dashboard/schedules'&&<><label className="text-xs">Selected version <select aria-label="Showing schedule version" disabled={navigation.opening||!project} value={version?.id||''} onChange={e=>project&&navigation.request(project.id,e.target.value,path)} className="ml-2 border rounded p-2 max-w-full"><option value="">Choose version</option>{versions.map((v:any)=><option key={v.id} value={v.id}>{scheduleDataDate(v)?browserDate(scheduleDataDate(v)):'Date unavailable'} · {v.scheduleType||v.versionLabel||v.fileName}</option>)}</select></label><span className="text-xs text-slate-500">Data date: {version?browserDate(scheduleDataDate(version)):'Not reported'}</span></>}{permissions.can.uploadSchedule&&project&&<Link href={scheduleUploadUrl(project.id,folders.scope)} className="rounded bg-blue-600 text-white px-3 py-2 text-sm">Upload XER</Link>}</div><nav className="flex flex-wrap gap-1 px-5" aria-label="Project workspace">{PROJECT_TABS.map(t=><Link key={t.href} href={t.href} aria-current={tab===t.label?'page':undefined} className={`px-4 py-3 text-sm border-b-2 ${tab===t.label?'border-blue-600 text-blue-700 font-semibold':'border-transparent text-slate-500'}`}>{t.label}</Link>)}</nav>{tab==='Project Controls'&&<nav aria-label="Project control tools" className="flex flex-wrap gap-4 px-5 py-2 border-t text-xs">{[['Project Pulse','/dashboard'],['Detailed analysis','/dashboard/lens'],['Period progress','/dashboard/controls/progress'],['Control tools','/dashboard/controls'],['Reports','/dashboard/reports'],['Project setup','/dashboard/project-setup']].map(([label,href])=><Link href={href} key={href} className="text-blue-700">{label}</Link>)}</nav>}</>}
- {tab&&path!=='/dashboard/schedules'&&path!=='/dashboard/tracker'&&<ProjectControlBanner compact />}
+ const organization=identity?.orgName||identity?.company||user.company
+ const accountLinks=[
+   ['Profile','/dashboard/profile'],['Settings & members','/dashboard/settings'],['Help & support','/dashboard/help'],
+   ['Archived projects','/dashboard/projects?view=archived'],['Deleted items','/dashboard/projects?view=deleted']
+ ]
+ if(project&&!portfolio) {
+   const url='/dashboard/projects?projectId='+encodeURIComponent(project.id)
+   accountLinks.push(['Archived versions',url+'&view=archived'],['Deleted versions',url+'&view=deleted'])
+ }
+ if(permissions.isPlatformOwner)accountLinks.push(['Platform administration','/dashboard/portfolio'])
+ const upload=permissions.can.uploadSchedule&&project&&
+   <Link className="project-upload" href={scheduleUploadUrl(project.id,folders.scope)}>Upload XER</Link>
+ const projectName=info?.name||'Select a project'
+ return <header className="workspace-header shrink-0 bg-white border-b border-slate-200 print:hidden" data-navigation-controls>
+   <div className="project-topbar" data-library={library}>
+     <Link href="/dashboard/workspace" aria-label="CPMreview Portfolio" className="project-logo" title={organization}>
+       <svg width="29" height="22" viewBox="0 0 44 32" aria-hidden="true">
+         <rect width="32" height="5" rx="1" fill="#2563eb"/><rect y="9" width="44" height="5" rx="1" fill="#dc2626"/>
+         <rect y="18" width="26" height="5" rx="1" fill="#16a34a"/><rect y="27" width="36" height="5" rx="1" fill="#9ca3af"/>
+       </svg>
+       <span>CPM<span className="text-blue-400">review</span></span>
+     </Link>
+     {portfolio?<span className="project-company">{organization}</span>:<div className="project-breadcrumb">
+       <Link href="/dashboard/workspace">Portfolio</Link>
+       {tab&&<><span aria-hidden="true">/</span>
+         <Link className="project-name" href={project?'/dashboard/schedules':'/dashboard/workspace'} title={project?.name||projectName}>{projectName}</Link>
+       </>}
+       {!tab&&project&&<Link className="project-name" href="/dashboard/schedules">Versions &amp; uploads</Link>}
+     </div>}
+     {tab&&!library&&<div className="project-switch">
+       <label><span>Selected version</span>
+         <select aria-label="Showing schedule version" disabled={navigation.opening||!project||!versions.length} value={version?.id||''}
+           onChange={e=>project&&e.target.value&&navigation.request(project.id,e.target.value,path)}>
+           <option value="" disabled>Choose version</option>
+           {versions.map((v:any,index:number)=><option key={v.id} value={v.id}>
+             {optionLabels[index]}{(counts.get(optionLabels[index])||0)>1?' · #'+(versions.length-index):''}
+           </option>)}
+         </select>
+       </label>
+       <span>Data date: {version?browserDate(scheduleDataDate(version)):'Not reported'}</span>
+       {upload}
+     </div>}
+     <details key={path} className="project-account">
+       <summary>{workspaceAccountLabel(user,permissions.isPlatformOwner)}</summary>
+       <div>
+         {organization&&<strong>{organization}</strong>}
+         {accountLinks.map(([label,href])=><Link className="block p-2" key={href} href={href}>{label}</Link>)}
+         <button className="p-2 text-red-700" onClick={signOut}>Sign out</button>
+         {error&&<p role="alert">{error}</p>}
+       </div>
+     </details>
+   </div>
+   {tab&&<>
+     {library&&<div className="project-library-heading">
+       <div><h1 className="text-lg font-bold">{projectName}</h1>
+       {info&&<p className="text-xs text-slate-500">Address: {info.address} · Stage: {info.stage} · {info.status}</p>}</div>
+       {upload}
+     </div>}
+     <nav ref={tabBar} aria-label="Project workspace">
+       {PROJECT_TABS.map(t=><Link key={t.href} href={t.href} aria-current={tab===t.label?'page':undefined}>{t.label}</Link>)}
+     </nav>
+     {tab==='Project Controls'&&<nav aria-label="Project control tools" className="flex flex-wrap gap-4 px-5 py-2 border-t text-xs">
+       {[['Project Pulse','/dashboard'],['Detailed analysis','/dashboard/lens'],['Period progress','/dashboard/controls/progress'],['Control tools','/dashboard/controls'],['Reports','/dashboard/reports'],['Project setup','/dashboard/project-setup']].map(([label,href])=><Link href={href} key={href} className="text-blue-700">{label}</Link>)}
+     </nav>}
+   </>}
+   {tab&&!dashboard&&!library&&path!=='/dashboard/tracker'&&<ProjectControlBanner compact />}
  </header>
 }

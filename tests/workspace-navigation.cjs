@@ -41,11 +41,12 @@ function compile(file){
 }
 for(const lib of ['sourceScheduleDate','versionBrowser','workspaceBranding','projectWorkspace','scheduleFolders','uploadDestination'])modules['@/lib/'+lib]=compile('lib/'+lib+'.ts')
 modules['./ScheduleFolderTree']=compile('components/ScheduleFolderTree.tsx')
+const showSidebar=modules['@/lib/projectWorkspace'].showScheduleSidebar
 const Sidebar=compile('components/WorkspaceSidebar.tsx').default,Header=compile('components/WorkspaceHeader.tsx').default
 let sidebar,header
 function render(){
  R.act(()=>{
-  const s=React.createElement(Sidebar,{user}),h=React.createElement(Header,{user})
+  const s=showSidebar(pathname)?React.createElement(Sidebar,{user}):null,h=React.createElement(Header,{user})
   if(sidebar){sidebar.update(s);header.update(h)}
   else{sidebar=R.create(s);header=R.create(h)}
  })
@@ -56,7 +57,7 @@ const upload=()=>hrefs(header).find(h=>h.startsWith('/dashboard/upload'))
 const select=()=>header.root.findByProps({'aria-label':'Showing schedule version'})
 const tabs=()=>header.root.findByProps({'aria-label':'Project workspace'}).findAllByType('a')
 const active=()=>tabs().find(n=>n.props['aria-current']==='page')?.props.href
-render()
+pathname='/dashboard/schedules';render()
 assert.ok(text(sidebar).includes('Assigned PM')&&text(sidebar).includes('PRJ174'))
 assert.ok(!text(sidebar).includes('Platform administration'))
 assert.ok(!text(sidebar).includes('Accessible projects'))
@@ -71,11 +72,17 @@ assert.ok(!text(sidebar).includes('first.xer'))
 R.act(()=>sidebar.root.findByProps({'aria-label':'Expand Updates'}).props.onClick())
 R.act(()=>sidebar.root.findAllByType('button').find(b=>b.findAllByType('span').some(s=>s.children[0]==='first.xer')).props.onClick())
 assert.deepEqual(calls.pop(),['p1','v1','/dashboard/tracker'])
+pathname='/dashboard/tracker';render()
+assert.equal(sidebar.toJSON(),null)
+assert.ok(hrefs(header).includes('/dashboard/projects?projectId=p1&view=archived'))
+assert.ok(hrefs(header).includes('/dashboard/projects?projectId=p1&view=deleted'))
+assert.ok(header.root.findByProps({'aria-label':'CPMreview Portfolio'}))
 assert.equal(upload(),undefined,'No upload for viewer permissions')
 assert.deepEqual(select().findAllByType('option').map(n=>n.props.value),['','v4','v1'])
 R.act(()=>select().props.onChange({target:{value:'v1'}}))
 assert.deepEqual(calls.pop(),['p1','v1','/dashboard/tracker'])
-assert.deepEqual(tabs().map(n=>n.props.href),['/dashboard/schedules','/dashboard/tracker','/dashboard/approval','/dashboard','/dashboard/changes'])
+assert.deepEqual(tabs().map(n=>n.props.href),['/dashboard/schedules','/dashboard/tracker','/dashboard/overview','/dashboard/approval','/dashboard','/dashboard/changes'])
+assert.equal(tabs()[2].children[0],'Dashboard')
 assert.equal(tabs()[0].children[0],'Versions & uploads')
 assert.equal(tabs()[1].children[0],'Project Tracker')
 assert.equal(active(),'/dashboard/tracker')
@@ -98,21 +105,49 @@ clickVersion('latest.xer')
 assert.deepEqual(calls.pop(),['p1','v4','/dashboard/tracker'])
 clickVersion('first.xer')
 assert.deepEqual(calls.pop(),['p1','v1','/dashboard/tracker'])
+pathname='/dashboard/overview'
+project={...project,versions:versions.concat([
+  {id:'frag',fileName:'fragnet.xer',scheduleType:'fragnet',dataDate:'2026-12-01'},
+  {id:'revA',fileName:'same.xer',scheduleType:'update',dataDate:'2026-11-10',versionLabel:'Update 02'},
+  {id:'revB',fileName:'same.xer',scheduleType:'update',dataDate:'2026-11-10',versionLabel:'Update 02'}
+])}
+render()
+assert.equal(active(),'/dashboard/overview')
+assert.equal(upload(),'/dashboard/upload?mode=existing&project=p1&folder=f1')
+const options=select().findAllByType('option')
+assert.deepEqual(options.map(n=>n.props.value),['','revA','revB','v4','v1'])
+assert.notEqual(options[1].children.join(''),options[2].children.join(''))
+assert.ok(options[1].children.join('').includes('Update 02'))
+R.act(()=>select().props.onChange({target:{value:'v4'}}))
+assert.deepEqual(calls.pop(),['p1','v4','/dashboard/overview'])
+assert.equal(sidebar.toJSON(),null)
+pathname='/dashboard/schedules';render()
+clickVersion('fragnet.xer')
+assert.deepEqual(calls.pop(),['p1','frag','/dashboard/schedules'])
+project={...project,versions}
 pathname='/dashboard/approval';render()
-clickVersion('first.xer')
+assert.equal(sidebar.toJSON(),null)
+R.act(()=>select().props.onChange({target:{value:'v1'}}))
 assert.deepEqual(calls.pop(),['p1','v1','/dashboard/approval'])
 pathname='/dashboard/workspace';render()
 assert.equal(header.root.findAllByProps({'aria-label':'Project workspace'}).length,0)
 assert.ok(!hrefs(header).includes('/dashboard/portfolio'))
 owner=true;render()
-assert.ok(hrefs(sidebar).includes('/dashboard/portfolio')&&hrefs(header).includes('/dashboard/portfolio'))
+assert.ok(hrefs(header).includes('/dashboard/portfolio'))
+for(const tab of modules['@/lib/projectWorkspace'].PROJECT_TABS){
+ pathname=tab.href;render()
+ assert.equal(active(),pathname)
+ assert.equal(!!sidebar.toJSON(),pathname==='/dashboard/schedules')
+ assert.ok(hrefs(header).includes('/dashboard/portfolio'))
+}
 owner=false;pathname='/dashboard/tracker';project={...project,versions:[]};render()
 assert.deepEqual(select().findAllByType('option').map(n=>n.props.value),[''])
 assert.equal(upload(),'/dashboard/upload?mode=existing&project=p1&folder=f1')
-project=null;render()
+project=null;pathname='/dashboard/schedules';render()
 assert.ok(text(sidebar).includes('Choose a project from Portfolio.'))
 assert.ok(text(header).includes('Select a project'))
 assert.ok(!hrefs(sidebar).some(h=>h.includes('projectId=')))
+pathname='/dashboard/tracker';render()
 assert.ok(select().props.disabled)
 assert.equal(upload(),undefined)
 R.act(()=>{header.unmount();sidebar.unmount()})

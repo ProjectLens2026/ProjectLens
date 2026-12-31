@@ -64,11 +64,17 @@ export default function ProjectSchedules(){
   <div className="versions-table-shell"><table className="versions-table"><caption className="sr-only">Schedule submissions for {project.projectId||project.name}</caption><thead><tr>{['Submission / original file','Data date','Uploaded','Reviewed','Review decision','Approved','Control role','Actions'].map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>{versions.map((v:any)=>{
    const id=mapped(v),review=reviewFor(v),disposition=review?.disposition||'NOT_RECORDED'
    const role=workflow.loading?'Loading…':workflow.error?'Unavailable':id===workflow.control?.baseline_version_id?'Approved baseline':id===workflow.control?.update_version_id?'Active control update':'History / analysis only'
-   return <tr key={v.id} className={version?.id===v.id?'versions-selected':''}>
+   const openSubmission=()=>navigation.request(project.id,v.id,scheduleOpenPath(v.scheduleType))
+   return <tr key={v.id} className={version?.id===v.id?'versions-selected':''} onClick={e=>{
+    // Buttons have their own keyboard and pointer actions. Ignore menu portals too.
+    const target=e.target as Element
+    if(navigation.opening||e.defaultPrevented||!e.currentTarget.contains(target)||target.closest('button,a,[data-label="Actions"]'))return
+    openSubmission()
+   }}>
     <td data-label="Submission">
      <button type="button" className="versions-submission" disabled={navigation.opening}
       title={v.scheduleType==='fragnet'?'Select fragnet':'Open in Project Tracker'}
-      onClick={()=>navigation.request(project.id,v.id,scheduleOpenPath(v.scheduleType))}>
+      onClick={openSubmission}>
       <span className="block hover:underline">{v.versionLabel||v.scheduleType||'Schedule'}</span>
       <span className="versions-filename block hover:underline">{v.fileName}</span>
      </button>

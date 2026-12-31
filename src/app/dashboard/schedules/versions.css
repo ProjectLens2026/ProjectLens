@@ -27,6 +27,8 @@
 .versions-root .versions-table td { padding:13px 9px; vertical-align:top; border-bottom:1px solid #e2e8f0; color:#27425a; overflow-wrap:anywhere; }
 .versions-root .versions-table tr:last-child td { border-bottom:0; }
 .versions-root .versions-selected { background:#eff5fc; }
+.versions-root .versions-table tbody td:not([data-label="Actions"]) { cursor:pointer; }
+.versions-root .versions-table tbody tr:hover { background:#e6f0fc; }
 .versions-root .versions-submission { padding:0; border:0; border-radius:0; background:transparent; color:#164c7c; font-size:14px; font-weight:500; text-align:left; overflow-wrap:anywhere; }
 .versions-root .versions-filename { margin:4px 0 0; color:#687d93; font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
 .versions-root .versions-decision { display:inline-block; padding:3px 5px; border-radius:4px; background:#edf1f6; color:#51677f; font-size:12px; line-height:1.4; }

@@ -22,7 +22,11 @@ async function main(){
  const h=hooks(),Provider=load('src/components/ScheduleFoldersProvider.tsx',{'react':h.api,'next/navigation':{usePathname:()=>pathname},'@/lib/supabase/client':{createClient:()=>({rpc:async(name,args)=>{rpcCalls.push({name,args});if(name.endsWith('_state'))return {data:{...library,can_edit:!readOnly},error:null};if(failWrite)return {error:{message:'Revision changed'}};return new Promise(resolve=>pending.push(resolve))}})},'@/lib/controlWorkflow':{cloudId:x=>x},'@/lib/projectStore':{ensureWorkspaceProject:async()=>project},'@/lib/scheduleFolders':lib,'./useProjectWorkspace':{useProjectWorkspace:()=>({project})}},{window:folderWindow,URLSearchParams}).default
  const render=()=>h.render(()=>Provider({children:null})).props.value
  let state=render();await settle();state=render();assert.equal(state.library.revision,4)
- pathname='/dashboard/tracker';folderWindow.location.search='?project=p1&folder=year'
+ pathname='/dashboard/overview';folderWindow.location.search='?project=p1&folder=year'
+ state=render();await settle();state=render();assert.equal(state.scope,'year')
+ pathname='/dashboard/tracker';folderWindow.location.search='?project=p1&folder=base'
+ state=render();await settle();state=render();assert.equal(state.scope,'base')
+ pathname='/dashboard/overview';folderWindow.location.search='?project=p1&folder=year'
  state=render();await settle();state=render();assert.equal(state.scope,'year')
  pathname='/dashboard/schedules';folderWindow.location.search='?project=p2&folder=update'
  state=render();await settle();state=render();assert.equal(state.scope,'year','Ignore another project’s folder')

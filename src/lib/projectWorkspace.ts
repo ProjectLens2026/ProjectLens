@@ -1,12 +1,23 @@
 import {compareScheduleVersions} from './versionBrowser'
 /** Shared navigation rules. Opening a version does not assign/approve a baseline. */
-export const PROJECT_TABS=[{label:'Versions & uploads',href:'/dashboard/schedules'},{label:'Project Tracker',href:'/dashboard/tracker'},{label:'QC & decisions',href:'/dashboard/approval'},{label:'Project Controls',href:'/dashboard'},{label:'Compare & revisions',href:'/dashboard/changes'}]
+export const PROJECT_DASHBOARD='/dashboard/overview'
+// File management lives in the library. Never reserve a sidebar column in a work view.
+export const showScheduleSidebar=(path:string)=>path==='/dashboard/schedules'
+export const PROJECT_TABS=[
+ {label:'Versions & uploads',href:'/dashboard/schedules'},
+ {label:'Project Tracker',href:'/dashboard/tracker'},
+ {label:'Dashboard',href:PROJECT_DASHBOARD},
+ {label:'QC & decisions',href:'/dashboard/approval'},
+ {label:'Project Controls',href:'/dashboard'},
+ {label:'Compare & revisions',href:'/dashboard/changes'}
+]
 export function workspaceTab(path:string):string|null {
+ if(path===PROJECT_DASHBOARD)return 'Dashboard'
  if(path==='/dashboard/schedules')return 'Versions & uploads'
  if(path==='/dashboard/approval'||path.startsWith('/dashboard/approval/'))return 'QC & decisions'
  if(path==='/dashboard/tracker')return 'Project Tracker'
  if(path==='/dashboard/changes')return 'Compare & revisions'
- if(path==='/dashboard'||['lens','controls','reports','report','trace','risks','procurement','submittals','evm','trend','tia','project-setup'].some(s=>path==='/dashboard/'+s||path.startsWith('/dashboard/'+s+'/')))return 'Project Controls'
+ if(path==='/dashboard'||['lens','controls','reports','report','trace','risks','rfis','procurement','submittals','evm','trend','tia','project-setup'].some(s=>path==='/dashboard/'+s||path.startsWith('/dashboard/'+s+'/')))return 'Project Controls'
  return null
 }
 export const visibleWorkspaceProjects=(projects:any[])=>projects.filter(p=>!p.deletedAt&&!['Deleted','Archived'].includes(p.status))

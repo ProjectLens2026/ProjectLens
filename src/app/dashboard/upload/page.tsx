@@ -25,7 +25,7 @@ import UploadDestination, {UploadFolderChoice} from '@/components/UploadDestinat
 import {completeUploadDestination, UploadTarget} from '@/lib/uploadDestination'
 import { usePermissions } from '@/lib/usePermissions'
 import {
-  getActiveProjectId, loadProjects,
+  getActiveProjectId, getActiveVersionId, setActiveProjectId, setActiveVersionId, loadProjects,
   createProject, addVersionToProject,
   subscribeToProjects, updateProjectContractDates, updateProjectControlBasis,
   computeRevisedCompletion,
@@ -113,7 +113,29 @@ export default function UploadPage() {
   const [savePhase,setSavePhase]=useState('')
   const [retrying,setRetrying]=useState(false)
   const uploadLock=useRef(false)
-  async function retryFiling(){if(!savedUpload||uploadLock.current)return;uploadLock.current=true;setRetrying(true);setFilingError('');try{const target={...savedUpload,folderId:destination.projectId===savedUpload.projectId?destination.folderId:savedUpload.folderId};const route=await completeUploadDestination(target);router.push(route)}catch(e){setFilingError(String((e as any)?.message||e))}finally{uploadLock.current=false;setRetrying(false)}}
+  async function openSavedUpload(savedIdentity: UploadTarget) {
+    const route = await completeUploadDestination(savedIdentity)
+    // A retry can finish after another tab changed the active version.
+    // Always open the exact submission whose storage and filing were verified.
+    if (getActiveProjectId() !== savedIdentity.projectId) setActiveProjectId(savedIdentity.projectId)
+    if (getActiveVersionId() !== savedIdentity.versionId) setActiveVersionId(savedIdentity.versionId)
+    router.push(route)
+  }
+  async function retryFiling() {
+    if (!savedUpload || uploadLock.current) return
+    uploadLock.current = true
+    setRetrying(true)
+    setFilingError('')
+    try {
+      const folderId = destination.projectId === savedUpload.projectId ? destination.folderId : savedUpload.folderId
+      await openSavedUpload({ ...savedUpload, folderId })
+    } catch (e) {
+      setFilingError(String((e as any)?.message || e))
+    } finally {
+      uploadLock.current = false
+      setRetrying(false)
+    }
+  }
   const [step, setStep] = useState<Step>('upload')
   const [file, setFile] = useState<File | null>(null)
   const [uploadError, setUploadError] = useState('')
@@ -584,8 +606,7 @@ export default function UploadPage() {
         if(!pendingCloudSave||!await pendingCloudSave)throw Error('Cloud saving could not be confirmed. Keep this page open and retry verification; do not upload another copy.')
         if(!savedIdentity)throw Error('The saved submission could not be identified.')
         setSavePhase('Placing the saved schedule in its folder…')
-        const route=await completeUploadDestination(savedIdentity)
-        router.push(route)
+        await openSavedUpload(savedIdentity)
 
         // The active project/version is the source of truth. Do not duplicate
         // a multi-megabyte analysis in localStorage; large schedules exceed its
@@ -660,7 +681,7 @@ export default function UploadPage() {
           <div className="text-sm text-slate-600 mb-6 leading-relaxed">
             Uploading schedule versions requires <strong>Project Manager</strong>, <strong>Admin</strong>, or <strong>Owner</strong> role. As a Viewer you have read-only access — ask your admin if you need to upload schedules.
           </div>
-          <Link href="/dashboard" className="inline-block bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-5 py-2.5 rounded-lg">
+          <Link href="/dashboard/overview" className="inline-block bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-5 py-2.5 rounded-lg">
             Back to Dashboard
           </Link>
         </div>

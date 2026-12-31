@@ -1,5 +1,6 @@
 'use client'
 import SchedulerReportWriter from '@/components/SchedulerReportWriter'
+import SubmissionHistory from '@/components/SubmissionHistory'
 import {useProjectWorkspace} from '@/components/useProjectWorkspace'
 import VersionDecisionPanel from '@/components/VersionDecisionPanel'
 import ProjectControlBanner from '@/components/ProjectControlBanner'
@@ -497,10 +498,18 @@ function ProjectDiscoveryPanel({ discovery, expanded = false }: { discovery: USP
 
 export default function SchedulerReviewPage(){
   const {project,version,ready}=useProjectWorkspace()
+  const [history,setHistory]=useState(false)
   useEffect(()=>{if(version?.analysisState==='summary')void loadVersionAnalysis(version.id)},[version?.id,version?.analysisState])
   if(!ready)return <p className="p-6">Loading project…</p>
   if(!project||!version)return <p className="p-6">Select a project and saved schedule version to write a report.</p>
-  return <Shell project={project}><SchedulerReportWriter key={project.id+':'+version.id} project={project} version={version}/></Shell>
+  return <Shell project={project}>
+    <div className="print:hidden mb-3 flex items-center justify-between gap-3 flex-wrap">
+      <Link className="text-sm font-semibold text-blue-700" href="/dashboard/overview">← Project dashboard</Link>
+      <button type="button" className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700" onClick={()=>setHistory(true)}>Changes by submission ↗</button>
+    </div>
+    {history&&<SubmissionHistory key={version.id} project={project} version={version} load={loadVersionAnalysis} keep={[version.id]} onClose={()=>setHistory(false)}/>}
+    <SchedulerReportWriter key={project.id+':'+version.id} project={project} version={version}/>
+  </Shell>
 }
 
 function ApprovalReadinessPage() {

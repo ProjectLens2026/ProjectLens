@@ -30,7 +30,7 @@ async function main(){
  let scheduleType='update',sourceReady=true,folderExists=true,writeError=false,verifyPlacement=true,reads=0,writeCalls=[]
  const library={revision:7,can_edit:true,folders:[{id:'folder-1'}],filing:[]}
  const db={from:table=>{assert.equal(table,'schedule_versions');reads++;const q={select:fields=>{assert.ok(fields.includes('schedule_type'));return q},eq:()=>q,maybeSingle:async()=>({data:sourceReady?{id:'v',schedule_type:scheduleType,raw_xer_path:'original.xer',analysis_path:'analysis.gz'}:null,error:null})};return q},rpc:async(name,args)=>{if(name.endsWith('_state'))return {data:{...library,folders:folderExists?library.folders:[]},error:null};writeCalls.push({name,args});return writeError?{error:{message:'Revision changed'}}:{data:{...library,filing:verifyPlacement?[{version_id:'v',folder_id:args.p_parent}]:[]},error:null}}}
- const upload=load('src/lib/uploadDestination.ts',{'./versionBrowser':load('src/lib/versionBrowser.ts',{'./sourceScheduleDate':load('src/lib/sourceScheduleDate.ts')}),'./supabase/client':{createClient:()=>db},'./controlWorkflow':{cloudId:x=>x},'./scheduleFolders':{validLibrary:v=>!!v&&Array.isArray(v.filing)&&Array.isArray(v.folders)}})
+ const upload=load('src/lib/uploadDestination.ts',{'./projectWorkspace':load('src/lib/projectWorkspace.ts',{'./versionBrowser':load('src/lib/versionBrowser.ts',{'./sourceScheduleDate':load('src/lib/sourceScheduleDate.ts')})}),'./supabase/client':{createClient:()=>db},'./controlWorkflow':{cloudId:x=>x},'./scheduleFolders':{validLibrary:v=>!!v&&Array.isArray(v.filing)&&Array.isArray(v.folders)}})
  assert.ok(upload.scheduleUploadUrl('p','folder-1').includes('folder=folder-1'))
  assert.equal(new URLSearchParams(upload.scheduleUploadUrl('p','all').split('?')[1]).get('folder'),'')
  const target={projectId:'p',versionId:'v',folderId:'folder-1'}
@@ -38,12 +38,14 @@ async function main(){
  sourceReady=true;folderExists=false;await assert.rejects(upload.completeUploadDestination(target),/no longer exists/);assert.equal(writeCalls.length,0)
  folderExists=true;writeError=true;await assert.rejects(upload.completeUploadDestination(target),/Revision changed/)
  writeError=false;verifyPlacement=false;await assert.rejects(upload.completeUploadDestination(target),/could not be verified/)
- verifyPlacement=true;assert.equal(await upload.completeUploadDestination(target),'/dashboard/tracker?project=p&folder=folder-1');assert.equal(writeCalls.at(-1).args.p_expected,7)
- assert.equal(await upload.completeUploadDestination({...target,folderId:null}),'/dashboard/tracker?project=p&folder=unfiled');assert.ok(reads>=5)
+ verifyPlacement=true;assert.equal(await upload.completeUploadDestination(target),'/dashboard/overview?project=p&folder=folder-1');assert.equal(writeCalls.at(-1).args.p_expected,7)
+ assert.equal(await upload.completeUploadDestination({...target,folderId:null}),'/dashboard/overview?project=p&folder=unfiled');assert.ok(reads>=5)
  scheduleType='fragnet'
- assert.equal(await upload.completeUploadDestination(target),'/dashboard/schedules?project=p&folder=folder-1')
- scheduleType='baseline'
- assert.equal(await upload.completeUploadDestination(target),'/dashboard/tracker?project=p&folder=folder-1')
+ assert.equal(await upload.completeUploadDestination(target),'/dashboard/overview?project=p&folder=folder-1')
+ for(const type of ['baseline','rebaseline','update','revision']){
+   scheduleType=type
+   assert.equal(await upload.completeUploadDestination(target),'/dashboard/overview?project=p&folder=folder-1')
+ }
  assert.ok(writeCalls.every(c=>c.args.p_action==='move_version'),'Verification/filing retries never insert another submission')
 
  // The destination picker applies the requested folder only within its originating project.
@@ -63,6 +65,26 @@ async function main(){
  storeContext.exports.addVersionToProject('p',{id:'v',analysis:{},fileName:'source.xer'},{onCloudSave:p=>observed=p});assert.ok(observed&&typeof observed.then==='function');assert.equal(released.length,0);resolveSave(true);assert.equal(await observed,true);assert.equal(released[0][1],'v');assert.equal(activeVersion,'v')
  storeContext.exports.createProject({name:'New',version:{id:'new-v',analysis:{}},onCloudSave:p=>observed=p});resolveSave(false);assert.equal(await observed,false,'A failed cloud save cannot be mistaken for completion')
  const uploadPage=fs.readFileSync(path.join(root,'src/app/dashboard/upload/page.tsx'),'utf8');assert.ok(uploadPage.includes('await pendingCloudSave'));assert.ok(uploadPage.includes('completeUploadDestination(savedIdentity)'));assert.ok(!uploadPage.includes("setTimeout(() => router.push('/dashboard'), 300)"));assert.ok(uploadPage.includes('Retry verification and filing'))
+ // Both save and retry must reselect the verified submission if a second tab
+ // changed the active project while the cloud upload was being filed.
+ const start=uploadPage.indexOf('async function openSavedUpload('),end=uploadPage.indexOf('async function retryFiling(',start)
+ const navigationEvents=[],scope={
+  completeUploadDestination:upload.completeUploadDestination,
+  getActiveProjectId:()=>activeProject,getActiveVersionId:()=>activeVersion,
+  setActiveProjectId:id=>{activeProject=id;activeVersion=null;navigationEvents.push('project '+id)},
+  setActiveVersionId:id=>{activeVersion=id;navigationEvents.push('version '+id)},
+  router:{push:route=>navigationEvents.push(route)}
+ }
+ vm.runInNewContext(ts.transpileModule(uploadPage.slice(start,end),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,scope)
+ activeProject='other-project';activeVersion='historical-version';sourceReady=false
+ await assert.rejects(scope.openSavedUpload(target),/not both finished/)
+ assert.deepEqual(navigationEvents,[],'Verification failure must not navigate')
+ sourceReady=true
+ await scope.openSavedUpload(target)
+ assert.deepEqual(navigationEvents.splice(0),['project p','version v','/dashboard/overview?project=p&folder=folder-1'])
+ await scope.openSavedUpload(target)
+ assert.deepEqual(navigationEvents.splice(0),['/dashboard/overview?project=p&folder=folder-1'],'Do not duplicate the active version selection')
+ assert.ok(uploadPage.includes('await openSavedUpload(savedIdentity)')&&uploadPage.includes('await openSavedUpload({ ...savedUpload, folderId })'))
  console.log('PASS: menu selection/outside/Escape closing and listener cleanup; Unfiled version actions; project edit fields, permission and exact concurrency token; upload destination link, source verification, deleted-folder and stale-write handling, placement verification, folder return route and duplicate-free filing retry.')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

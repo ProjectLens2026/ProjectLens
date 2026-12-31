@@ -46,6 +46,7 @@ export default function ScheduleFolderTree({ dark = false }: {
         const tab = workspaceTab(path);
         const current = PROJECT_TABS.find(t => t.label === tab)?.href;
         const route = current && current !== '/dashboard/schedules' && current !== '/dashboard/tracker'
+            && !(current === '/dashboard/overview' && file.scheduleType === 'fragnet')
             ? current : scheduleOpenPath(file.scheduleType);
         navigation.request(project.id, id, route);
     }

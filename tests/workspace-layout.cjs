@@ -72,7 +72,10 @@ resize.start({button:0,preventDefault(){},clientX:520,pointerId:4});h.unmount();
 // Workspace tabs share one routing contract, including nested review pages.
 const browser=load('src/lib/versionBrowser.ts',{'./sourceScheduleDate':{versionDataDate:v=>v.dataDate}})
 const workspace=load('src/lib/projectWorkspace.ts',{'./versionBrowser':browser})
-assert.equal(workspace.PROJECT_TABS.map(t=>t.label).join('|'),'Versions & uploads|Project Tracker|QC & decisions|Project Controls|Compare & revisions')
+assert.equal(workspace.PROJECT_TABS.map(t=>t.label).join('|'),'Versions & uploads|Project Tracker|Dashboard|QC & decisions|Project Controls|Compare & revisions')
+for(const tab of workspace.PROJECT_TABS) assert.equal(workspace.showScheduleSidebar(tab.href),tab.href==='/dashboard/schedules')
+for(const path of ['/dashboard/workspace','/dashboard/approval/paths','/dashboard/controls/progress','/dashboard/upload']) assert.equal(workspace.showScheduleSidebar(path),false)
+assert.equal(workspace.workspaceTab('/dashboard/overview'),'Dashboard')
 assert.equal(workspace.workspaceTab('/dashboard/approval/paths'),'QC & decisions')
 assert.equal(workspace.workspaceTab('/dashboard/tracker'),'Project Tracker')
 const choices={versions:[
@@ -100,14 +103,15 @@ async function main(){
  assert.ok(cardMarkup.includes('Result 21')&&cardMarkup.includes('2026-11-09'))
  assert.ok(cardMarkup.includes('21 matching projects'))
  await elements(cards,n=>n.type==='button'&&n.props.children==='Open project')[0].props.onClick()
- assert.deepEqual(calls.pop(),['p','v','/dashboard/tracker'])
+ assert.deepEqual(calls.splice(0),[['project','p'],['version','v'],'/dashboard/schedules'])
+ portfolioVersions=[version,...choices.versions,{id:'revision',scheduleType:'update',dataDate:'2026-11-09',sequenceNumber:2}]
  for(const name of ['IAD174','IAD 174 construction']){
   await elements(cards,n=>n.type==='button'&&n.props.children===name)[0].props.onClick()
-  assert.deepEqual(calls.pop(),['p','v','/dashboard/tracker'])
+  assert.deepEqual(calls.splice(0),[['project','p'],['version','revision'],'/dashboard/schedules'])
  }
  portfolioVersions=[]
  await elements(cards,n=>n.type==='button'&&n.props.children==='Open project')[0].props.onClick()
- assert.deepEqual(calls.splice(0),[['project','p'],['version',null],'/dashboard/tracker'])
+ assert.deepEqual(calls.splice(0),[['project','p'],['version',null],'/dashboard/schedules'])
 
  const sidebarHooks=hooks(),Sidebar=load('src/components/WorkspaceSidebar.tsx',{'react':sidebarHooks.api,'@/lib/workspaceBranding':load('src/lib/workspaceBranding.ts'),'next/link':link,'./ScheduleFolderTree':{default:()=>React.createElement('p',null,'Selected project schedule folders')},'./useSidebarWidth':{default:()=>({width:320,start(){},key(){}})},'./useProjectWorkspace':shared['@/components/useProjectWorkspace'],'@/lib/usePermissions':{usePermissions:()=>({user:{orgId:'org'},isPlatformOwner:false}),roleLabel:x=>x}}).default
  const sidebar=sidebarHooks.render(()=>Sidebar({user:{name:'NJ',company:'Noble',initials:'NJ'}}))

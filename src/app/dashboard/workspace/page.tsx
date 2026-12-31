@@ -11,7 +11,6 @@ import {setActiveProjectId,setActiveVersionId,ensureWorkspaceProject} from '@/li
 import {usePermissions} from '@/lib/usePermissions'
 import {useProjectDirectory} from '@/components/useProjectDirectory'
 import DirectoryControls,{DirectoryPager} from '@/components/DirectoryControls'
-import {useProjectWorkspace,rememberedProjectVersion} from '@/components/useProjectWorkspace'
 import {workspaceVersion} from '@/lib/projectWorkspace'
 import {decisionLabel} from '@/lib/controlWorkflow'
 import {useVersionNavigation} from '@/components/VersionNavigation'
@@ -25,7 +24,7 @@ function date(value:string){
 }
 
 export default function PortfolioWorkspace(){
- const permissions=usePermissions(),state=useProjectWorkspace(),orgId=permissions.user?.orgId,groups=usePortfolioGroups(orgId),navigation=useVersionNavigation(),router=useRouter()
+ const permissions=usePermissions(),orgId=permissions.user?.orgId,groups=usePortfolioGroups(orgId),navigation=useVersionNavigation(),router=useRouter()
  const [selection,setSelection]=useState<{orgId:string;scope:string}|null>(null)
  const scope=selection?.orgId===orgId?selection?.scope:null
  const directory=useProjectDirectory(groups.ready&&scope?orgId:null,25,scope||'all')
@@ -39,9 +38,10 @@ export default function PortfolioWorkspace(){
   try{
    const project=await ensureWorkspaceProject(row.id)
    if(ticket!==generation.current)return
-   const version=workspaceVersion(project,project.id===state.project?.id?state.version?.id:rememberedProjectVersion(project.id))
-   if(!version){setActiveProjectId(project.id);setActiveVersionId(null);router.push('/dashboard/tracker');return}
-   navigation.request(project.id,version.id,'/dashboard/tracker')
+   // Opening the submission list must not wait for the latest XER to load.
+   setActiveProjectId(project.id)
+   setActiveVersionId(workspaceVersion(project)?.id||null)
+   router.push('/dashboard/schedules')
   }catch(e){if(ticket===generation.current)setError(String((e as any)?.message||e))}
   finally{if(ticket===generation.current)setBusy(false)}
  }
@@ -68,7 +68,7 @@ export default function PortfolioWorkspace(){
    <div className="portfolio-group-actions" key={orgId}>
     {orgId&&groups.can_manage&&selectedGroup&&<PortfolioGroupEditor key={selectedGroup.id} orgId={orgId} group={selectedGroup} onSaved={()=>groups.reload()}/>}
     {orgId&&groups.can_manage&&<PortfolioAssignments orgId={orgId} groups={groups.groups} onSaved={()=>{groups.reload();directory.reload()}}/>}
-    {permissions.can.createProject&&<PortfolioCreateProject group={selectedGroup} onCreated={id=>{setCreated(id);directory.setQuery('');directory.setStatus('');directory.setStage('');directory.setPage(0);directory.reload();groups.reload()}}/>}
+    {permissions.can.createProject&&<PortfolioCreateProject group={selectedGroup} onCreated={id=>{setCreated(id);directory.setQuery('');directory.setStatus('');directory.setStage('');directory.setPage(0);directory.reload();groups.reload();void open({id})}}/>}
    </div>
   </div>}
   {groups.ready&&scope&&<div className="portfolio-filters"><DirectoryControls directory={directory}/></div>}

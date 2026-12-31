@@ -5,7 +5,9 @@ import { useRouter, usePathname } from 'next/navigation'
 import VersionNavigation, { VersionContent } from '@/components/VersionNavigation'
 import { SELF_SERVICE_CHECKOUT_ENABLED, PILOT_CONTACT_HREF } from '@/lib/launchPolicy'
 import WorkspaceSidebar from '@/components/WorkspaceSidebar'
+import {showScheduleSidebar} from '@/lib/projectWorkspace'
 import './workspace.css'
+import './project-tabs.css'
 import WorkspaceHeader from '@/components/WorkspaceHeader'
 import ScheduleFoldersProvider from '@/components/ScheduleFoldersProvider'
 import HelpWidget from '@/components/HelpWidget'
@@ -136,14 +138,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Phase B.1 — Paywall gate. Hard-block users who need to pay.
   // Replaces the page content with a BillingRequired screen UNLESS they're
   // on /dashboard/settings (so they can reach Billing → cancel / sign out).
-  // Sidebar stays visible so they don't feel trapped.
+  // Portfolio and account links stay in the header on narrow and full-width views.
   const showPaywall = planInfo?.requiresPayment && !isPathAllowedDuringPaywall(pathname || '')
 
   return (
     <VersionNavigation><ScheduleFoldersProvider><div className="app-shell flex h-screen overflow-hidden bg-slate-50">
       {/* print:hidden — sidebar should not appear in printed pages.
           Each page's main content prints on its own. */}
-      {pathname !== '/dashboard/workspace' && <WorkspaceSidebar user={user} />}
+      {showScheduleSidebar(pathname) && <WorkspaceSidebar user={user} />}
       <div className="workspace-body flex flex-col flex-1 min-w-0 min-h-0">
         <WorkspaceHeader user={user} />
       <div className="app-main flex-1 min-h-0 overflow-hidden flex flex-col min-w-0">

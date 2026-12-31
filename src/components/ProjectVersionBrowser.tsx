@@ -124,7 +124,7 @@ export default function ProjectVersionBrowser({ projects }: { projects: Project[
       <button disabled={!selectedVersion || !selectionVisible || navigation.opening} onClick={openSelected} className="rounded-lg bg-blue-600 disabled:bg-slate-300 text-white px-4 py-2 text-sm font-semibold">Open Version →</button>
     </div>
     {showColumns && <div className="flex flex-wrap gap-4 bg-white border p-3 rounded-lg text-sm">{optionalColumns.map(c => <label key={c} className="flex items-center gap-2"><input type="checkbox" checked={columns.includes(c)} onChange={() => toggleColumn(c)} />{c}</label>)}</div>}
-    <p className="text-xs text-slate-500">Select a version, then Open Version. Double-click or press Enter on a version to open it. Data dates come from the schedule; missing dates are never replaced by upload dates.</p>
+    <p className="text-xs text-slate-500">Click a submission name to open it, or select a row and choose Open Version. Data dates come from the schedule.</p>
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
       <table className="w-full text-sm text-left border-collapse">
         <thead className="bg-slate-100 text-xs text-slate-600"><tr><th className="p-3 min-w-[300px]">Project / Schedule version</th><th className="p-3 whitespace-nowrap" aria-sort={newest ? 'descending' : 'ascending'}><button onClick={() => setNewest(!newest)}>Data Date {newest ? '↓' : '↑'}</button></th>{columns.map(c => <th className="p-3 whitespace-nowrap" key={c}>{c}</th>)}<th className="p-3">Actions</th></tr></thead>
@@ -137,7 +137,14 @@ export default function ProjectVersionBrowser({ projects }: { projects: Project[
               {isExpanded && versions.map(v => {
                 const isSelected = selected?.projectId === project.id && selected?.versionId === v.id
                 return <tr key={v.id} tabIndex={0} aria-selected={isSelected} onClick={() => setSelected({ projectId: project.id, versionId: v.id })} onDoubleClick={() => openSchedule(project, v)} onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter') openSchedule(project, v); if (e.key === ' ') { e.preventDefault(); setSelected({ projectId: project.id, versionId: v.id }) } }} className={`border-t cursor-pointer outline-blue-500 ${isSelected ? 'bg-blue-100' : 'hover:bg-slate-50'}`}>
-                  <td className="py-3 pl-9 pr-3"><div className="font-medium text-slate-900">{v.versionLabel || v.fileName}</div><div className="text-xs text-slate-500 break-all">{v.fileName}</div></td><td className="p-3 whitespace-nowrap font-semibold">{scheduleDataDate(v) ? browserDate(scheduleDataDate(v)) : <span className="text-amber-700">Not reported</span>}</td>{columns.map(c => <td className="p-3 text-slate-600" key={c}>{cell(v, c)}</td>)}<td className="p-3"><button className="text-blue-700 font-semibold text-xs" onClick={e => { e.stopPropagation(); openSchedule(project, v) }}>Open</button>{actions(project,v)}</td>
+                  <td className="py-3 pl-9 pr-3">
+                    {scope === 'active' ? <button type="button" disabled={navigation.opening} className="text-left text-blue-700 hover:underline"
+                      title={v.scheduleType==='fragnet'?'Select fragnet':'Open in Project Tracker'}
+                      onClick={e=>{e.stopPropagation();openSchedule(project,v)}} onDoubleClick={e=>e.stopPropagation()}>
+                      <span className="block font-medium">{v.versionLabel || v.fileName}</span>
+                      <span className="block text-xs text-slate-500 break-all">{v.fileName}</span>
+                    </button> : <><div className="font-medium text-slate-900">{v.versionLabel || v.fileName}</div><div className="text-xs text-slate-500 break-all">{v.fileName}</div></>}
+                  </td><td className="p-3 whitespace-nowrap font-semibold">{scheduleDataDate(v) ? browserDate(scheduleDataDate(v)) : <span className="text-amber-700">Not reported</span>}</td>{columns.map(c => <td className="p-3 text-slate-600" key={c}>{cell(v, c)}</td>)}<td className="p-3"><button className="text-blue-700 font-semibold text-xs" onClick={e => { e.stopPropagation(); openSchedule(project, v) }}>Open</button>{actions(project,v)}</td>
                 </tr>
               })}
               {isExpanded && !versions.length && <tr><td colSpan={columnCount} className="p-4 pl-9 text-slate-500">No schedule versions. Upload a baseline or update for this project.</td></tr>}

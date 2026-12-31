@@ -74,7 +74,7 @@ export default function ScheduleFoldersProvider({ children }: {
     }, [projectId]);
     useEffect(() => { writeLock.current = false; setBusy(false); setView({ projectId, scope: 'all', query: '', sort: 'newest' }); void reload(); return () => { generation.current++; }; }, [projectId, reload]);
     useEffect(() => {
-        if ((path !== '/dashboard/schedules' && path !== '/dashboard/tracker') || !projectId || typeof window === 'undefined') return;
+        if ((path !== '/dashboard/overview' && path !== '/dashboard/schedules' && path !== '/dashboard/tracker') || !projectId || typeof window === 'undefined') return;
         const params = new URLSearchParams(window.location.search);
         if (!params.has('folder')) return;
         try { if (params.get('project') !== cloudId(projectId)) return; } catch { return; }

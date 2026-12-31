@@ -17,6 +17,13 @@ export type TrackerProps={
   project:Project; version:ScheduleVersion; assignedBaselineId?:string; canEdit:boolean
   load:(id:string,options:{retainWith:string[]})=>Promise<ScheduleVersion|null>
   save:(projectId:string,edits:TrackerEdits,expected?:ProjectControlBasis)=>Promise<boolean>
+  dashboard?:React.ComponentType<DashboardSource>
+}
+export type DashboardSource=Omit<TrackerProps,'dashboard'|'save'> & {
+  analysis:XERAnalysis; tracker:ReturnType<typeof buildTracker>; plan:PhasePlan; tree:ReturnType<typeof wbsTree>
+  choices:ReturnType<typeof references>; base?:ScheduleVersion; prior?:ScheduleVersion
+  setBase:(id:string)=>void; setPrior:(id:string)=>void; saving:boolean; commit:CommitTracker
+  hasBaseline:boolean; hasPrevious:boolean
 }
 
 const isBase=(v:ScheduleVersion)=>v.scheduleType==='baseline'||v.scheduleType==='rebaseline'
@@ -35,7 +42,7 @@ function detailed(a?:XERAnalysis) {
   return !!(a?.traceTasks&&Object.keys(a.traceTasks).length || a?.allTasksForPaths?.length ||
     a?.inProgressActivities?.length || a?.finishedActivities?.length || a?.notStartedActivities?.length)
 }
-export default function ProjectTracker({project,version,canEdit,assignedBaselineId,load,save}:TrackerProps) {
+export default function ProjectTracker({project,version,canEdit,assignedBaselineId,load,save,dashboard:Dashboard}:TrackerProps) {
   const opts=references(project,version,assignedBaselineId)
   const [baseId,setBase]=useState<string>(), [priorId,setPrior]=useState<string>()
   const base=baseId===undefined?opts.baseline:opts.bases.find(v=>v.id===baseId)
@@ -46,6 +53,7 @@ export default function ProjectTracker({project,version,canEdit,assignedBaseline
   const [loaded,setLoaded]=useState<Record<string,XERAnalysis|null>>({})
   const [loading,setLoading]=useState('')
   const [edit,setEdit]=useState(false), [saving,setSaving]=useState(false), [error,setError]=useState('')
+  const [expanded,setExpanded]=useState(false)
   const busy=useRef(false)
   // Loading publishes store revisions. A change in the selected IDs is the only
   // reason to start a new batch. Keep the three detailed records together.
@@ -101,13 +109,25 @@ export default function ProjectTracker({project,version,canEdit,assignedBaseline
   const missing=versions.filter(v=>!analysisFor(v))
   const failed=missing.filter(v=>loaded[v.id]===null && loading!==key)
   const pending=missing.length>failed.length
+  if(Dashboard)return <main className="pt-root pd-root">
+    {failed.length>0&&<div className="pt-warning" role="alert">Could not read {failed.map(v=>title(v)).join(', ')}. <button onClick={()=>setRetry(n=>n+1)}>Retry</button></div>}
+    {error&&<div className="pt-warning" role="alert">{error}</div>}
+    {pending&&<p role="status" className="pt-notice">Loading schedule details…</p>}
+    {tracker&&tree&&current&&tasks.length>0?<Dashboard project={project} version={version}
+      tracker={tracker} tree={tree} analysis={current} choices={opts} base={base} prior={prior}
+      assignedBaselineId={assignedBaselineId} setBase={setBase} setPrior={setPrior}
+      plan={plan} saving={saving} canEdit={canEdit} commit={commit} load={load}
+      hasBaseline={!!bl} hasPrevious={!!ls}/>:!pending&&<p className="pt-blank">No activity details available. Check Versions &amp; uploads.</p>}
+  </main>
   return <main className="pt-root">
-    <div className="pt-container">
+    <div className="pt-container" data-expanded={expanded&&!edit}>
       <div className="pt-top">
         <div><h1>Project Tracker</h1>
           <p>{project.projectId||project.name} · {version.versionLabel||version.fileName} · {tracker?.dd?'As of '+displayDate(tracker.dd):'Data date unavailable'}</p>
         </div>
         <div className="pt-head-actions" data-navigation-controls>
+        {tracker&&tasks.length>0&&!edit&&<button className="pt-button" aria-pressed={expanded}
+          onClick={()=>setExpanded(value=>!value)}>{expanded?'Show summary':'Expand table'}</button>}
         {tracker&&tasks.length>0&&!edit&&<button className="pt-button pt-solid" onClick={()=>{
           const search=document.querySelector<HTMLInputElement>('.pt-register input[aria-label="Search activities"]')
           search?.focus({preventScroll:true});search?.scrollIntoView({block:'center'})
