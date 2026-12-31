@@ -24,6 +24,7 @@ import {
   addVersionToSupabase,
   updateProjectContractDatesInSupabase,
   updateProjectControlBasisInSupabase,
+  saveTrackerFieldsInSupabase,
   updateProjectEvmInSupabase,
   updateProjectStatusInSupabase,
   deleteProjectFromSupabase,
@@ -236,6 +237,11 @@ export interface ProjectSourceDocument {
 }
 
 export interface ProjectControlBasis {
+  // Project Tracker annotations are independent of contract phases and raw XER values.
+  trackerPlan?: import('./trackerPhase').PhasePlan
+  trackerCategories?: Record<string, string>
+  trackerHeadings?: string[]
+  trackerActions?: Record<string, import('./projectTracker').TrackerAction>
   projectProfile?: { address?: string; stage?: string }
   facilityType?: 'DATA_CENTER' | 'HIGH_RISE' | 'BUILDING' | 'INFRASTRUCTURE' | 'OTHER'
   contractor?: string
@@ -1396,6 +1402,23 @@ export function updateProjectContractDates(
 }
 
 // =============================================================================
+// Interactive edits commit before changing the UI. An out-of-date basis must
+// be reloaded rather than overwriting another manager's changes.
+export async function saveTrackerEdits(projectId: string,
+  edits: Pick<ProjectControlBasis, 'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'>,
+  expected: ProjectControlBasis | undefined): Promise<boolean> {
+  const project = _projects.find(p => p.id === projectId)
+  if (!project || project.controlBasis?.updatedAt !== expected?.updatedAt) return false
+  const basis = await saveTrackerFieldsInSupabase(projectId, edits, expected)
+  const idx = _projects.findIndex(p => p.id === projectId)
+  if (!basis?.updatedAt || idx < 0 || _projects[idx].controlBasis?.updatedAt !== expected?.updatedAt) return false
+  const updated = { ..._projects[idx], controlBasis: basis, updatedAt: basis.updatedAt }
+  _projects = [..._projects.slice(0, idx), updated, ..._projects.slice(idx + 1)]
+  notifyListeners()
+  idbPutProject(updated).catch(err => console.error('Tracker cache update failed', err))
+  return true
+}
+
 // updateProjectControlBasis — merge project-level schedule requirements and
 // required P6 settings. This basis belongs to the project, never to a single
 // schedule version. Uploaded schedules are evaluated against it.

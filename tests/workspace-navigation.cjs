@@ -2,61 +2,110 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const tooling=process.env.CPM_TEST_TOOLS
 if(!tooling)throw Error('Set CPM_TEST_TOOLS to React 18 / react-test-renderer 18 node_modules')
 const React=require(path.join(tooling,'react')),R=require(path.join(tooling,'react-test-renderer'))
-let pathname='/dashboard',calls=[]
-const versions=[{id:'v1',fileName:'first.xer',dataDate:'2026-11-01'},{id:'v2',fileName:'old.xer',archivedAt:'2026-11-01'}]
-let project={id:'p1',projectId:'IAD174',name:'Permitted project',versions}
-const store={loadProjects:()=>project?[project]:[],getActiveProject:()=>project,getActiveVersion:()=>project?versions[0]:null,subscribeToProjects:()=>()=>{},getProjectStatus:()=> 'Active'}
+let pathname='/dashboard/tracker',calls=[],allowUpload=false,owner=false,opening=false
+const versions=[
+ {id:'v1',fileName:'first.xer',dataDate:'2026-11-01'},
+ {id:'v2',fileName:'old.xer',archivedAt:'2026-11-01'},
+ {id:'v3',fileName:'deleted.xer',deletedAt:'2026-11-02'},
+ {id:'v4',fileName:'latest.xer',dataDate:'2026-11-09'}
+]
+let project={id:'p1',projectId:'PRJ174',name:'Permitted project',versions}
+const user={name:'User',company:'Company',initials:'U'}
+const folders={library:{can_edit:false,folders:[{id:'f1',parent_id:null,name:'Updates',sort_order:1}],filing:[{version_id:'v1',folder_id:'f1'}]},scope:'f1',query:'',sort:'newest',busy:false,setScope:scope=>{folders.scope=scope}}
+// Exercise the current folder tree, schedule filtering, routing and upload URL code.
+// Stub only provider state, external services and independent UI controls.
+const stub={default:()=>null}
+const modules={
+ 'react':React,'react/jsx-runtime':require(path.join(tooling,'react/jsx-runtime')),
+ 'lucide-react':new Proxy({}, {get:(_,name)=>props=>React.createElement('svg',{'data-icon':name,...props})}),
+ 'next/link':{default:({children,...props})=>React.createElement('a',props,children)},
+ 'next/navigation':{usePathname:()=>pathname,useRouter:()=>({push:x=>calls.push(x),replace:()=>{}})},
+ './useProjectWorkspace':{useProjectWorkspace:()=>({project,version:project?.versions[3]||null})},
+ './useSidebarWidth':{default:()=>({width:320,start(){},key(){}})},
+ './VersionNavigation':{useVersionNavigation:()=>({opening,request:(...args)=>calls.push(args)})},
+ './ScheduleFoldersProvider':{useScheduleFolders:()=>folders},
+ './ProjectControlBanner':stub,'./ScheduleFolderDialog':stub,'./ScheduleVersionActions':stub,'./WorkspaceMenu':stub,
+ '@/lib/usePermissions':{usePermissions:()=>({isPlatformOwner:owner,can:{uploadSchedule:allowUpload},user:{displayName:'Assigned PM',initials:'AP',orgName:'Company',orgRole:allowUpload?'pm':'viewer'}}),roleLabel:x=>x},
+ '@/lib/supabase/client':{createClient:()=>({auth:{signOut:async()=>({})}})},
+ '@/lib/controlWorkflow':{cloudId:x=>x}
+}
 function compile(file){
  const exports={}
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/components',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:id=>{
- if(id==='react')return React
- if(id==='react/jsx-runtime')return require(path.join(tooling,'react/jsx-runtime'))
- if(id==='lucide-react')return new Proxy({}, {get:(_,name)=>props=>React.createElement('svg',{'data-icon':name,...props})})
- if(id==='next/link')return {default:({children,...props})=>React.createElement('a',props,children)}
- if(id==='next/navigation')return {usePathname:()=>pathname,useRouter:()=>({push:x=>calls.push(x),replace:()=>{}})}
- if(id==='@/lib/projectStore')return store
- if(id==='@/lib/versionBrowser')return {compareScheduleVersions:()=>0,scheduleDataDate:v=>v.dataDate,browserDate:x=>x}
- if(id==='./VersionNavigation')return {useVersionNavigation:()=>({opening:false,request:(...args)=>calls.push(args)})}
- if(id==='@/lib/supabase/client')return {createClient:()=>({auth:{signOut:async()=>({})}})}
- if(id==='@/lib/usePermissions')return {usePermissions:()=>({isPlatformOwner:false,can:{uploadSchedule:false},user:{displayName:'Assigned PM',initials:'AP',orgName:'Company',orgRole:'pm'}}),roleLabel:x=>x}
- throw Error(id)
+ const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText
+ vm.runInNewContext(code,{exports,URLSearchParams,require:id=>{
+  const key=file.startsWith('lib/')&&id.startsWith('./')?'@/lib/'+id.slice(2):id
+  if(!Object.hasOwn(modules,key))throw Error('Missing '+key+' in '+file)
+  return modules[key]
  }})
- return exports.default
+ return exports
 }
-const user={name:'User',company:'Company',initials:'U'}
-const Sidebar=compile('WorkspaceSidebar.tsx'),Header=compile('WorkspaceHeader.tsx')
+for(const lib of ['sourceScheduleDate','versionBrowser','workspaceBranding','projectWorkspace','scheduleFolders','uploadDestination'])modules['@/lib/'+lib]=compile('lib/'+lib+'.ts')
+modules['./ScheduleFolderTree']=compile('components/ScheduleFolderTree.tsx')
+const Sidebar=compile('components/WorkspaceSidebar.tsx').default,Header=compile('components/WorkspaceHeader.tsx').default
 let sidebar,header
-R.act(()=>{sidebar=R.create(React.createElement(Sidebar,{user}));header=R.create(React.createElement(Header,{user}))})
+function render(){
+ R.act(()=>{
+  const s=React.createElement(Sidebar,{user}),h=React.createElement(Header,{user})
+  if(sidebar){sidebar.update(s);header.update(h)}
+  else{sidebar=R.create(s);header=R.create(h)}
+ })
+}
 const text=tree=>JSON.stringify(tree.toJSON())
-assert.ok(text(sidebar).includes('Assigned PM'))
+const hrefs=tree=>tree.root.findAllByType('a').map(n=>n.props.href)
+const upload=()=>hrefs(header).find(h=>h.startsWith('/dashboard/upload'))
+const select=()=>header.root.findByProps({'aria-label':'Showing schedule version'})
+const tabs=()=>header.root.findByProps({'aria-label':'Project workspace'}).findAllByType('a')
+const active=()=>tabs().find(n=>n.props['aria-current']==='page')?.props.href
+render()
+assert.ok(text(sidebar).includes('Assigned PM')&&text(sidebar).includes('PRJ174'))
 assert.ok(!text(sidebar).includes('Platform administration'))
-assert.ok(!text(sidebar).includes('old.xer'))
 assert.ok(!text(sidebar).includes('Accessible projects'))
+assert.ok(sidebar.root.findByProps({'aria-label':'Project schedule navigation'}))
+assert.ok(hrefs(sidebar).includes('/dashboard/projects?projectId=p1&view=archived'))
+assert.ok(hrefs(sidebar).includes('/dashboard/projects?projectId=p1&view=deleted'))
+assert.ok(sidebar.root.findAllByType('a').some(n=>n.props.className.includes('workspace-brand')&&n.props.href==='/dashboard/workspace'))
+assert.ok(!text(sidebar).includes('old.xer')&&!text(sidebar).includes('deleted.xer'))
 assert.ok(text(sidebar).includes('first.xer'))
-assert.ok(text(sidebar).includes('IAD174'))
-assert.ok(sidebar.root.findAllByType('button').length>0)
-assert.ok(sidebar.root.findByProps({'aria-label':'Portfolio project tree'}))
-assert.equal(header.root.findAllByType('a').filter(n=>String(n.props.href).includes('/upload')).length,0,'No upload for viewer permissions')
-assert.equal(sidebar.root.findAllByType('a').find(n=>n.props.href.includes('?projectId=')).props.href,'/dashboard/projects?projectId=p1')
-assert.ok(sidebar.root.findAllByType('a').some(n=>n.props.className.includes('workspace-brand')))
-const versionSelect=header.root.findByProps({'aria-label':'Showing schedule version'})
-R.act(()=>versionSelect.props.onChange({target:{value:'v1'}}))
-assert.deepEqual(calls[0],['p1','v1','/dashboard'])
-const tabs=header.root.findByProps({'aria-label':'Project workspace'})
-assert.deepEqual(tabs.findAllByType('a').map(n=>n.props.href),['/dashboard','/dashboard/approval','/dashboard/lens'])
-assert.ok(text(header).includes('Schedule Analysis'))
-R.act(()=>header.unmount())
-pathname='/dashboard/changes'
-R.act(()=>{header=R.create(React.createElement(Header,{user}))})
+R.act(()=>sidebar.root.findByProps({'aria-label':'Collapse Updates'}).props.onClick())
+assert.ok(!text(sidebar).includes('first.xer'))
+R.act(()=>sidebar.root.findByProps({'aria-label':'Expand Updates'}).props.onClick())
+R.act(()=>sidebar.root.findAllByType('button').find(b=>b.findAllByType('span').some(s=>s.children[0]==='first.xer')).props.onClick())
+assert.deepEqual(calls.pop(),['p1','v1','/dashboard/tracker'])
+assert.equal(upload(),undefined,'No upload for viewer permissions')
+assert.deepEqual(select().findAllByType('option').map(n=>n.props.value),['','v4','v1'])
+R.act(()=>select().props.onChange({target:{value:'v1'}}))
+assert.deepEqual(calls.pop(),['p1','v1','/dashboard/tracker'])
+assert.deepEqual(tabs().map(n=>n.props.href),['/dashboard/schedules','/dashboard/tracker','/dashboard/approval','/dashboard','/dashboard/changes'])
+assert.equal(tabs()[0].children[0],'Versions & uploads')
+assert.equal(tabs()[1].children[0],'Project Tracker')
+assert.equal(active(),'/dashboard/tracker')
+opening=true;allowUpload=true;render()
+assert.ok(select().props.disabled)
+assert.equal(upload(),'/dashboard/upload?mode=existing&project=p1&folder=f1')
+opening=false;pathname='/dashboard/changes';render()
+assert.equal(active(),'/dashboard/changes')
+assert.equal(upload(),'/dashboard/upload?mode=existing&project=p1&folder=f1')
+R.act(()=>select().props.onChange({target:{value:'v1'}}))
+assert.deepEqual(calls.pop(),['p1','v1','/dashboard/changes'])
+pathname='/dashboard/controls/progress';render()
+assert.equal(active(),'/dashboard')
+assert.ok(header.root.findByProps({'aria-label':'Project control tools'}))
+pathname='/dashboard/schedules';render()
 assert.equal(header.root.findAllByProps({'aria-label':'Showing schedule version'}).length,0)
-assert.ok(text(header).includes('Project Controls'))
+assert.equal(active(),'/dashboard/schedules')
+pathname='/dashboard/workspace';render()
 assert.equal(header.root.findAllByProps({'aria-label':'Project workspace'}).length,0)
-assert.ok(header.root.findByProps({'aria-label':'Mobile project destinations'}))
+assert.ok(!hrefs(header).includes('/dashboard/portfolio'))
+owner=true;render()
+assert.ok(hrefs(sidebar).includes('/dashboard/portfolio')&&hrefs(header).includes('/dashboard/portfolio'))
+owner=false;pathname='/dashboard/tracker';project={...project,versions:[]};render()
+assert.deepEqual(select().findAllByType('option').map(n=>n.props.value),[''])
+assert.equal(upload(),'/dashboard/upload?mode=existing&project=p1&folder=f1')
+project=null;render()
+assert.ok(text(sidebar).includes('Choose a project from Portfolio.'))
+assert.ok(text(header).includes('Select a project'))
+assert.ok(!hrefs(sidebar).some(h=>h.includes('projectId=')))
+assert.ok(select().props.disabled)
+assert.equal(upload(),undefined)
 R.act(()=>{header.unmount();sidebar.unmount()})
-project=null
-R.act(()=>{sidebar=R.create(React.createElement(Sidebar,{user}));header=R.create(React.createElement(Header,{user}))})
-assert.equal(sidebar.root.findAllByProps({'aria-label':'Project destinations'}).length,0)
-assert.equal(header.root.findByProps({'aria-label':'Mobile project destinations'}).findAllByType('a').filter(n=>n.props.href==='/dashboard/controls').length,0)
-R.act(()=>{header.unmount();sidebar.unmount()})
-console.log('PASS: expandable authorized project tree, archived versions hidden, scoped links, guarded version selector, upload permission gate, Changes under Controls and no-project state')
-
+console.log('PASS: scoped schedule folders, archive visibility, permissions, tracker after versions, direct version routing, existing upload links and empty states.')

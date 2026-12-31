@@ -2211,3 +2211,34 @@ export async function loadWorkspaceProjectFromSupabase(cloudId:string):Promise<P
  if(error||!data)throw new Error(error?.message||'Project unavailable or access denied')
  return rowToProject(data)
 }
+
+// Project Tracker only. Merge into a fresh copy of the project JSON so a
+// profile edit made from Portfolio is preserved, even if the basis timestamp
+// did not change. A concurrent project write invalidates the guarded update.
+export async function saveTrackerFieldsInSupabase(
+  projectId: string,
+  edits: Pick<ProjectControlBasis, 'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'>,
+  expected?: ProjectControlBasis,
+): Promise<ProjectControlBasis | null> {
+  const db = createClient(), id = toUuid(projectId)
+  const { data, error } = await db.from('projects')
+    .select('control_basis,updated_at').eq('id', id).single()
+  if (error || !data || !data.updated_at) return null
+  const current: ProjectControlBasis = data.control_basis ?? {}
+  if (current.updatedAt !== expected?.updatedAt) return null
+  const basis = { ...current }
+  const fields = ['trackerPlan','trackerCategories','trackerActions','trackerHeadings'] as const
+  let changed = false
+  for (const key of fields) {
+    if (!Object.prototype.hasOwnProperty.call(edits, key) || edits[key] === undefined) continue
+    Object.assign(basis, { [key]: edits[key] })
+    changed = true
+  }
+  if (!changed) return null
+  basis.updatedAt = new Date().toISOString()
+  const result = await db.from('projects')
+    .update({control_basis: basis, updated_at: basis.updatedAt})
+    .eq('id', id).eq('updated_at', data.updated_at)
+    .select('control_basis').single()
+  return result.error ? null : result.data?.control_basis ?? null
+}

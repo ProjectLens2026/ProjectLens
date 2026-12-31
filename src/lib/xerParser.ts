@@ -177,6 +177,11 @@ export interface WbsNode {
   wbs_id: string
   wbs_name: string
   parent_wbs_id?: string
+  wbs_short_name?: string
+  seq_num?: string
+  proj_node_flag?: string
+  has_duplicate_id?: boolean
+  source_order?: number  // stable ordering for tied sequence numbers
   full_path: string[]   // names, project root → this node
 }
 export interface ParsedXER {
@@ -347,7 +352,8 @@ export function parseXER(content: string): ParsedXER {
   const tasks: Record<string, Task> = {}
   const relationships: Relationship[] = []
   const calendars: Record<string, Calendar> = {}
-  const wbsRaw: Record<string, { wbs_id: string; wbs_name: string; parent_wbs_id?: string }> = {}
+  const wbsNodes: Record<string, WbsNode> = Object.create(null)
+  let wbsOrder = 0
   let projectSettings: Record<string, string> = {}
   let scheduleOptions: Record<string, string> = {}
   const activityCodeTypes: Record<string, ActivityCodeType> = {}
@@ -449,7 +455,14 @@ export function parseXER(content: string): ParsedXER {
         const row: any = {}
         currentFields.forEach((f, i) => row[f] = values[i] || '')
         if (row.wbs_id) {
-          wbsRaw[row.wbs_id] = {
+          // Keep the existing last-record behavior on malformed exports.
+          wbsNodes[row.wbs_id] = {
+            has_duplicate_id: wbsNodes[row.wbs_id] ? true : undefined,
+            wbs_short_name: row.wbs_short_name,
+            seq_num: row.seq_num,
+            proj_node_flag: row.proj_node_flag,
+            source_order: wbsOrder++,
+            full_path: [],
             wbs_id: row.wbs_id,
             wbs_name: row.wbs_name || '',
             parent_wbs_id: row.parent_wbs_id || undefined,
@@ -458,20 +471,23 @@ export function parseXER(content: string): ParsedXER {
       }
     }
   }
-  // Brick 1 — build the WbsNode map with full ancestry paths (root → leaf).
-  const wbsNodes: Record<string, WbsNode> = {}
-  const pathOf = (wid: string | undefined, guard = 0): string[] => {
-    if (!wid || !wbsRaw[wid] || guard > 50) return []
-    const node = wbsRaw[wid]
-    return [...pathOf(node.parent_wbs_id, guard + 1), node.wbs_name]
-  }
-  for (const wid of Object.keys(wbsRaw)) {
-    const n = wbsRaw[wid]
-    wbsNodes[wid] = {
-      wbs_id: n.wbs_id,
-      wbs_name: n.wbs_name,
-      parent_wbs_id: n.parent_wbs_id,
-      full_path: pathOf(wid),
+  // Walk each ancestry chain once. The project node can point to an EPS
+  // parent outside the file. Keep the raw parent for audit and cut only the
+  // display path at the project boundary, missing ancestors or a cycle.
+  for (const node of Object.values(wbsNodes)) {
+    if (node.full_path.length) continue
+    const chain: WbsNode[] = []
+    const seen = new Set<string>()
+    let next: WbsNode | undefined = node
+    while (next && !next.full_path.length && !seen.has(next.wbs_id)) {
+      chain.push(next)
+      seen.add(next.wbs_id)
+      next = next.parent_wbs_id && next.proj_node_flag !== 'Y' ? wbsNodes[next.parent_wbs_id] : undefined
+    }
+    let path = next?.full_path || []
+    while (chain.length) {
+      const child = chain.pop()!
+      path = child.full_path = [...path, child.wbs_name]
     }
   }
   const predMap: Record<string, string[]> = {}
@@ -1038,6 +1054,11 @@ export function analyzeXER(parsed: ParsedXER): XERAnalysis {
   for (const t of taskArr) {
     const wnode = t.wbs_id ? wbsNodes[t.wbs_id] : undefined
     traceTasks[t.task_id] = {
+      restart_date: t.restart_date,
+      reend_date: t.reend_date,
+      late_start_date: t.late_start_date,
+      late_end_date: t.late_end_date,
+      free_float_hr_cnt: t.free_float_hr_cnt,
       task_id: t.task_id,
       task_code: t.task_code,
       task_name: t.task_name,
