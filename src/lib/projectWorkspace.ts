@@ -4,9 +4,9 @@ export const PROJECT_DASHBOARD='/dashboard/overview'
 // File management lives in the library. Never reserve a sidebar column in a work view.
 export const showScheduleSidebar=(path:string)=>path==='/dashboard/schedules'
 export const PROJECT_TABS=[
- {label:'Versions & uploads',href:'/dashboard/schedules'},
- {label:'Project Tracker',href:'/dashboard/tracker'},
  {label:'Dashboard',href:PROJECT_DASHBOARD},
+ {label:'Project Tracker',href:'/dashboard/tracker'},
+ {label:'Versions & uploads',href:'/dashboard/schedules'},
  {label:'QC & decisions',href:'/dashboard/approval'},
  {label:'Project Controls',href:'/dashboard'},
  {label:'Compare & revisions',href:'/dashboard/changes'}

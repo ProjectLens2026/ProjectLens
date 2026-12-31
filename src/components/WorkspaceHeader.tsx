@@ -61,7 +61,9 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
      {portfolio?<span className="project-company">{organization}</span>:<div className="project-breadcrumb">
        <Link href="/dashboard/workspace">Portfolio</Link>
        {tab&&<><span aria-hidden="true">/</span>
-         <Link className="project-name" href={project?'/dashboard/schedules':'/dashboard/workspace'} title={project?.name||projectName}>{projectName}</Link>
+         <Link className="project-name" href={project?'/dashboard/schedules':'/dashboard/workspace'}
+           title={project?`Versions & uploads · ${project.name||projectName}`:projectName}
+           aria-label={project?`${projectName} – Versions & uploads`:projectName}>{projectName}</Link>
        </>}
        {!tab&&project&&<Link className="project-name" href="/dashboard/schedules">Versions &amp; uploads</Link>}
      </div>}
