@@ -37,7 +37,16 @@ async function main(){
  // Actual page: decision filters preserve missing-record states and both navigation routes.
  const ph=hooks(),navigationCalls=[];const rows=[...versions.slice(0,4)],pageState={project:{id:'p',projectId:'IAD174',versions:rows},version:rows[2],ready:true},recordState={...workflow,loading:false,error:'',reviews:[reviews[0],reviews[2]]},folderState={library:{folders:[],filing:[],can_edit:false},scope:'all',query:'',sort:'newest',setQuery(){},setSort(){}}
  const Page=load('src/app/dashboard/schedules/page.tsx',{'react':ph.api,'next/link':stub,'@/components/ScheduleFoldersProvider':{useScheduleFolders:()=>folderState},'@/components/ScheduleFolderTree':stub,'@/components/ScheduleFolderDialog':stub,'@/components/ScheduleVersionActions':stub,'@/components/ScheduleControlReferences':stub,'@/lib/scheduleFolders':{filterFolderVersions:v=>v,folderPath:()=> 'Unfiled',folderForVersion:()=>null},'@/components/useProjectWorkspace':{useProjectWorkspace:()=>pageState},'@/components/useControlWorkflow':{useControlWorkflow:()=>recordState},'@/lib/controlWorkflow':workflowHelpers,'@/components/VersionNavigation':{useVersionNavigation:()=>({opening:false,request:(...args)=>navigationCalls.push(args)})},'@/lib/versionBrowser':browser,'@/lib/supabase/db':{}},{AbortController}).default
- let page=ph.render(()=>Page());walk(page,n=>n.props?.className==='versions-submission')[0].props.onClick();assert.equal(navigationCalls.at(-1)[2],'/dashboard/schedules');walk(page,n=>n.props?.className==='versions-evaluate')[0].props.onClick();assert.equal(navigationCalls.at(-1)[2],'/dashboard/approval')
+ let page=ph.render(()=>Page());walk(page,n=>n.props?.className==='versions-submission')[0].props.onClick();assert.deepEqual(navigationCalls.pop(),['p','b','/dashboard/tracker'])
+ const selected=walk(page,n=>n.props?.className==='versions-submission')[2]
+ assert.ok(walk(selected,n=>n.props?.children==='u.xer').length)
+ selected.props.onClick()
+ assert.deepEqual(navigationCalls.pop(),['p','u','/dashboard/tracker'])
+ const picker=walk(page,n=>n.props?.id==='versions-view-select')[0]
+ assert.equal(picker.props.value,'')
+ picker.props.onChange({target:{value:'u'}})
+ assert.deepEqual(navigationCalls.pop(),['p','u','/dashboard/tracker'])
+ walk(page,n=>n.props?.className==='versions-evaluate')[0].props.onClick();assert.equal(navigationCalls.at(-1)[2],'/dashboard/approval')
  walk(page,n=>n.props?.['aria-label']==='Filter schedule review decision')[0].props.onChange({target:{value:'ACCEPTED_WITH_COMMENTS'}});page=ph.render(()=>Page());assert.equal(walk(page,n=>n.props?.className==='versions-submission').length,1)
  walk(page,n=>n.props?.['aria-label']==='Filter schedule review decision')[0].props.onChange({target:{value:'NOT_RECORDED'}});page=ph.render(()=>Page());assert.equal(walk(page,n=>n.props?.className==='versions-submission').length,2)
  recordState.error='Permission denied';page=ph.render(()=>Page());assert.equal(walk(page,n=>n.props?.className==='versions-submission').length,4);assert.equal(walk(page,n=>n.props?.['aria-label']==='Filter schedule review decision')[0].props.disabled,true);assert.equal(walk(page,n=>n.props?.className==='versions-decision')[0].props.children,'Unavailable');ph.unmount()

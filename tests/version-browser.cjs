@@ -23,6 +23,6 @@ assert.deepEqual(sameDate.sort(compareScheduleVersions).map(v => v.id), ['revisi
 assert.equal(sameDate.length, 2, 'same-date submissions must not be deduplicated')
 const component = fs.readFileSync(path.join(root, 'src/components/ProjectVersionBrowser.tsx'), 'utf8')
 assert.ok(component.includes('mode=existing&project='), 'upload must use the existing-project route')
-assert.ok(component.includes('navigation.request(project.id, v.id)'), 'opening uses the safe loader')
+assert.ok(component.includes('navigation.request(project.id, v.id, scheduleOpenPath(v.scheduleType))'), 'opening uses the safe loader')
 assert.ok(!component.includes('setActiveVersionId'), 'selection must not commit an active version')
 console.log('PASS: data-date ordering, missing dates, revisions, calendar dates, upload routing and safe-loader wiring')

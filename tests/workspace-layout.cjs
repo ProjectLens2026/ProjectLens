@@ -75,6 +75,16 @@ const workspace=load('src/lib/projectWorkspace.ts',{'./versionBrowser':browser})
 assert.equal(workspace.PROJECT_TABS.map(t=>t.label).join('|'),'Versions & uploads|Project Tracker|QC & decisions|Project Controls|Compare & revisions')
 assert.equal(workspace.workspaceTab('/dashboard/approval/paths'),'QC & decisions')
 assert.equal(workspace.workspaceTab('/dashboard/tracker'),'Project Tracker')
+const choices={versions:[
+ {id:'archived',archivedAt:'2026-10-12',dataDate:'2026-11-15'},
+ {id:'deleted',deletedAt:'2026-10-13',dataDate:'2026-11-18'},
+ {id:'frag',scheduleType:'fragnet',dataDate:'2026-11-20'},
+ {id:'current',scheduleType:'update',dataDate:'2026-11-09'},
+ {id:'base',scheduleType:'baseline',dataDate:'2026-10-01'}
+]}
+for (const id of ['archived','deleted','frag','missing',undefined])assert.equal(workspace.workspaceVersion(choices,id).id,'current')
+assert.equal(workspace.workspaceVersion(choices,'base').id,'base')
+assert.equal(workspace.workspaceVersion({versions:choices.versions.slice(0,3)}),null)
 assert.equal(workspace.workspaceTab('/dashboard/changes'),'Compare & revisions')
 assert.equal(workspace.workspaceTab('/dashboard/project-setup'),'Project Controls')
 
@@ -82,14 +92,22 @@ async function main(){
  const project={id:'p',projectId:'IAD174',name:'IAD 174',versions:[]},version={id:'v',fileName:'selected.xer',analysis},calls=[]
  const state={project,version,ready:true,projects:[project]},nav={opening:false,request:(...args)=>calls.push(args)}
  const directory={rows:[{id:'p',project_code:'IAD174',name:'IAD 174 construction',address:'123 Example Street',stage:'Construction',status:'active',data_date:'2026-11-09',uploaded_at:'2026-11-10'}],total:21,page:1,size:20,loading:false}
- const shared={'next/navigation':{useRouter:()=>({push:x=>calls.push(x)})},'@/components/PortfolioCreateProject':stub,'@/components/PortfolioGroupEditor':stub,'@/components/PortfolioAssignments':stub,'@/components/usePortfolioGroups':{usePortfolioGroups:()=>({ready:true,loading:false,error:'',groups:[],can_manage:false,total_count:21,unassigned_count:21,reload(){}})},'@/components/PortfolioEditProject':stub,'next/link':link,'@/lib/projectStore':{ensureWorkspaceProject:async()=>({...project,versions:[version]})},'@/lib/controlWorkflow':{cloudId:x=>x,decisionLabel:x=>x||'Not recorded'},'@/lib/usePermissions':{usePermissions:()=>({user:{orgId:'org'},can:{}})},'@/components/useProjectDirectory':{useProjectDirectory:()=>directory},'@/components/DirectoryControls':{...stub,DirectoryPager:()=>null},'@/components/useProjectWorkspace':{useProjectWorkspace:()=>state,rememberedProjectVersion:()=>version.id},'@/lib/projectWorkspace':workspace,'@/components/VersionNavigation':{useVersionNavigation:()=>nav}}
+ let portfolioVersions=[version]
+ const shared={'next/navigation':{useRouter:()=>({push:x=>calls.push(x)})},'@/components/PortfolioCreateProject':stub,'@/components/PortfolioGroupEditor':stub,'@/components/PortfolioAssignments':stub,'@/components/usePortfolioGroups':{usePortfolioGroups:()=>({ready:true,loading:false,error:'',groups:[],can_manage:false,total_count:21,unassigned_count:21,reload(){}})},'@/components/PortfolioEditProject':stub,'next/link':link,'@/lib/projectStore':{ensureWorkspaceProject:async()=>({...project,versions:portfolioVersions}),setActiveProjectId:id=>calls.push(['project',id]),setActiveVersionId:id=>calls.push(['version',id])},'@/lib/controlWorkflow':{cloudId:x=>x,decisionLabel:x=>x||'Not recorded'},'@/lib/usePermissions':{usePermissions:()=>({user:{orgId:'org'},can:{}})},'@/components/useProjectDirectory':{useProjectDirectory:()=>directory},'@/components/DirectoryControls':{...stub,DirectoryPager:()=>null},'@/components/useProjectWorkspace':{useProjectWorkspace:()=>state,rememberedProjectVersion:()=>version.id},'@/lib/projectWorkspace':workspace,'@/components/VersionNavigation':{useVersionNavigation:()=>nav}}
  const cardHooks=hooks(),Portfolio=load('src/app/dashboard/workspace/page.tsx',{'react':cardHooks.api,...shared}).default
  const cards=cardHooks.render(()=>Portfolio()),cardMarkup=text(cards)
  assert.ok(cardMarkup.includes('123 Example Street')&&cardMarkup.includes('Construction'))
  assert.ok(cardMarkup.includes('Result 21')&&cardMarkup.includes('2026-11-09'))
  assert.ok(cardMarkup.includes('21 matching projects'))
  await elements(cards,n=>n.type==='button'&&n.props.children==='Open project')[0].props.onClick()
- assert.deepEqual(calls.pop(),['p','v','/dashboard/schedules'])
+ assert.deepEqual(calls.pop(),['p','v','/dashboard/tracker'])
+ for(const name of ['IAD174','IAD 174 construction']){
+  await elements(cards,n=>n.type==='button'&&n.props.children===name)[0].props.onClick()
+  assert.deepEqual(calls.pop(),['p','v','/dashboard/tracker'])
+ }
+ portfolioVersions=[]
+ await elements(cards,n=>n.type==='button'&&n.props.children==='Open project')[0].props.onClick()
+ assert.deepEqual(calls.splice(0),[['project','p'],['version',null],'/dashboard/tracker'])
 
  const sidebarHooks=hooks(),Sidebar=load('src/components/WorkspaceSidebar.tsx',{'react':sidebarHooks.api,'@/lib/workspaceBranding':load('src/lib/workspaceBranding.ts'),'next/link':link,'./ScheduleFolderTree':{default:()=>React.createElement('p',null,'Selected project schedule folders')},'./useSidebarWidth':{default:()=>({width:320,start(){},key(){}})},'./useProjectWorkspace':shared['@/components/useProjectWorkspace'],'@/lib/usePermissions':{usePermissions:()=>({user:{orgId:'org'},isPlatformOwner:false}),roleLabel:x=>x}}).default
  const sidebar=sidebarHooks.render(()=>Sidebar({user:{name:'NJ',company:'Noble',initials:'NJ'}}))

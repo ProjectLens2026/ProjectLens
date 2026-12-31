@@ -27,10 +27,10 @@ async function main(){
  const sql=fs.readFileSync(path.join(root,'migrations/20261120_portfolio_project_edit.sql'),'utf8');assert.ok(sql.includes('cpmr_can_write(p_project,false)')&&sql.includes('p.updated_at is distinct from p_expected'));assert.ok(!sql.includes('reviewBasisEnabled'));assert.ok(!/update public\.schedule_versions/i.test(sql));assert.ok(sql.includes('from public,anon'))
 
  // Upload filing cannot happen before the durable version/source exists, and retries do not insert.
- let sourceReady=true,folderExists=true,writeError=false,verifyPlacement=true,reads=0,writeCalls=[]
+ let scheduleType='update',sourceReady=true,folderExists=true,writeError=false,verifyPlacement=true,reads=0,writeCalls=[]
  const library={revision:7,can_edit:true,folders:[{id:'folder-1'}],filing:[]}
- const db={from:table=>{assert.equal(table,'schedule_versions');reads++;const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:sourceReady?{id:'v',raw_xer_path:'original.xer',analysis_path:'analysis.gz'}:null,error:null})};return q},rpc:async(name,args)=>{if(name.endsWith('_state'))return {data:{...library,folders:folderExists?library.folders:[]},error:null};writeCalls.push({name,args});return writeError?{error:{message:'Revision changed'}}:{data:{...library,filing:verifyPlacement?[{version_id:'v',folder_id:args.p_parent}]:[]},error:null}}}
- const upload=load('src/lib/uploadDestination.ts',{'./supabase/client':{createClient:()=>db},'./controlWorkflow':{cloudId:x=>x},'./scheduleFolders':{validLibrary:v=>!!v&&Array.isArray(v.filing)&&Array.isArray(v.folders)}})
+ const db={from:table=>{assert.equal(table,'schedule_versions');reads++;const q={select:fields=>{assert.ok(fields.includes('schedule_type'));return q},eq:()=>q,maybeSingle:async()=>({data:sourceReady?{id:'v',schedule_type:scheduleType,raw_xer_path:'original.xer',analysis_path:'analysis.gz'}:null,error:null})};return q},rpc:async(name,args)=>{if(name.endsWith('_state'))return {data:{...library,folders:folderExists?library.folders:[]},error:null};writeCalls.push({name,args});return writeError?{error:{message:'Revision changed'}}:{data:{...library,filing:verifyPlacement?[{version_id:'v',folder_id:args.p_parent}]:[]},error:null}}}
+ const upload=load('src/lib/uploadDestination.ts',{'./versionBrowser':load('src/lib/versionBrowser.ts',{'./sourceScheduleDate':load('src/lib/sourceScheduleDate.ts')}),'./supabase/client':{createClient:()=>db},'./controlWorkflow':{cloudId:x=>x},'./scheduleFolders':{validLibrary:v=>!!v&&Array.isArray(v.filing)&&Array.isArray(v.folders)}})
  assert.ok(upload.scheduleUploadUrl('p','folder-1').includes('folder=folder-1'))
  assert.equal(new URLSearchParams(upload.scheduleUploadUrl('p','all').split('?')[1]).get('folder'),'')
  const target={projectId:'p',versionId:'v',folderId:'folder-1'}
@@ -38,8 +38,12 @@ async function main(){
  sourceReady=true;folderExists=false;await assert.rejects(upload.completeUploadDestination(target),/no longer exists/);assert.equal(writeCalls.length,0)
  folderExists=true;writeError=true;await assert.rejects(upload.completeUploadDestination(target),/Revision changed/)
  writeError=false;verifyPlacement=false;await assert.rejects(upload.completeUploadDestination(target),/could not be verified/)
- verifyPlacement=true;assert.equal(await upload.completeUploadDestination(target),'/dashboard/schedules?project=p&folder=folder-1');assert.equal(writeCalls.at(-1).args.p_expected,7)
- assert.equal(await upload.completeUploadDestination({...target,folderId:null}),'/dashboard/schedules?project=p&folder=unfiled');assert.ok(reads>=5)
+ verifyPlacement=true;assert.equal(await upload.completeUploadDestination(target),'/dashboard/tracker?project=p&folder=folder-1');assert.equal(writeCalls.at(-1).args.p_expected,7)
+ assert.equal(await upload.completeUploadDestination({...target,folderId:null}),'/dashboard/tracker?project=p&folder=unfiled');assert.ok(reads>=5)
+ scheduleType='fragnet'
+ assert.equal(await upload.completeUploadDestination(target),'/dashboard/schedules?project=p&folder=folder-1')
+ scheduleType='baseline'
+ assert.equal(await upload.completeUploadDestination(target),'/dashboard/tracker?project=p&folder=folder-1')
  assert.ok(writeCalls.every(c=>c.args.p_action==='move_version'),'Verification/filing retries never insert another submission')
 
  // The destination picker applies the requested folder only within its originating project.

@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Project, ScheduleVersion, getVisibleVersions, manageProjectItem, getProjectStatus } from '@/lib/projectStore'
-import { browserDate, compareScheduleVersions, scheduleDataDate } from '@/lib/versionBrowser'
+import { browserDate, compareScheduleVersions, scheduleDataDate, scheduleOpenPath } from '@/lib/versionBrowser'
 import { useVersionNavigation } from './VersionNavigation'
 import { usePermissions } from '@/lib/usePermissions'
 
@@ -97,8 +97,11 @@ export default function ProjectVersionBrowser({ projects }: { projects: Project[
   const selectedProject = activeProjects.find(p => p.id === selected?.projectId)
   const selectedVersion = selectedProject && getVisibleVersions(selectedProject).find(v => v.id === selected?.versionId)
   const selectionVisible = rows.some(r => r.project.id === selected?.projectId && r.versions.some(v => v.id === selected?.versionId))
+  function openSchedule(project: Project, v: ScheduleVersion) {
+    navigation.request(project.id, v.id, scheduleOpenPath(v.scheduleType))
+  }
   function openSelected() {
-    if (selectedProject && selectedVersion && selectionVisible) navigation.request(selectedProject.id, selectedVersion.id)
+    if (selectedProject && selectedVersion && selectionVisible) openSchedule(selectedProject, selectedVersion)
   }
   function cell(v: ScheduleVersion, column: Column) {
     if (column === 'Type') return v.scheduleType || 'Unspecified'
@@ -133,8 +136,8 @@ export default function ProjectVersionBrowser({ projects }: { projects: Project[
               <tr className="bg-blue-50 border-t border-blue-100"><td colSpan={columnCount - 1} className="p-3"><button aria-expanded={isExpanded} onClick={() => setExpanded(ids => ids.includes(project.id) ? ids.filter(id => id !== project.id) : [...ids, project.id])} className="font-semibold text-blue-950 text-left">{isExpanded ? '▾' : '▸'} {project.projectId || project.name}<span className="ml-3 font-normal text-slate-600">{project.name} · {versions.length} versions</span></button></td><td className="p-3 whitespace-nowrap">{scope === 'active' && permissions.can.uploadSchedule && <Link href={`/dashboard/upload?mode=existing&project=${encodeURIComponent(project.id)}`} className="text-blue-700 text-xs font-semibold">+ Upload Version</Link>}{actions(project)}</td></tr>
               {isExpanded && versions.map(v => {
                 const isSelected = selected?.projectId === project.id && selected?.versionId === v.id
-                return <tr key={v.id} tabIndex={0} aria-selected={isSelected} onClick={() => setSelected({ projectId: project.id, versionId: v.id })} onDoubleClick={() => navigation.request(project.id, v.id)} onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter') navigation.request(project.id, v.id); if (e.key === ' ') { e.preventDefault(); setSelected({ projectId: project.id, versionId: v.id }) } }} className={`border-t cursor-pointer outline-blue-500 ${isSelected ? 'bg-blue-100' : 'hover:bg-slate-50'}`}>
-                  <td className="py-3 pl-9 pr-3"><div className="font-medium text-slate-900">{v.versionLabel || v.fileName}</div><div className="text-xs text-slate-500 break-all">{v.fileName}</div></td><td className="p-3 whitespace-nowrap font-semibold">{scheduleDataDate(v) ? browserDate(scheduleDataDate(v)) : <span className="text-amber-700">Not reported</span>}</td>{columns.map(c => <td className="p-3 text-slate-600" key={c}>{cell(v, c)}</td>)}<td className="p-3"><button className="text-blue-700 font-semibold text-xs" onClick={e => { e.stopPropagation(); navigation.request(project.id, v.id) }}>Open</button>{actions(project,v)}</td>
+                return <tr key={v.id} tabIndex={0} aria-selected={isSelected} onClick={() => setSelected({ projectId: project.id, versionId: v.id })} onDoubleClick={() => openSchedule(project, v)} onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter') openSchedule(project, v); if (e.key === ' ') { e.preventDefault(); setSelected({ projectId: project.id, versionId: v.id }) } }} className={`border-t cursor-pointer outline-blue-500 ${isSelected ? 'bg-blue-100' : 'hover:bg-slate-50'}`}>
+                  <td className="py-3 pl-9 pr-3"><div className="font-medium text-slate-900">{v.versionLabel || v.fileName}</div><div className="text-xs text-slate-500 break-all">{v.fileName}</div></td><td className="p-3 whitespace-nowrap font-semibold">{scheduleDataDate(v) ? browserDate(scheduleDataDate(v)) : <span className="text-amber-700">Not reported</span>}</td>{columns.map(c => <td className="p-3 text-slate-600" key={c}>{cell(v, c)}</td>)}<td className="p-3"><button className="text-blue-700 font-semibold text-xs" onClick={e => { e.stopPropagation(); openSchedule(project, v) }}>Open</button>{actions(project,v)}</td>
                 </tr>
               })}
               {isExpanded && !versions.length && <tr><td colSpan={columnCount} className="p-4 pl-9 text-slate-500">No schedule versions. Upload a baseline or update for this project.</td></tr>}

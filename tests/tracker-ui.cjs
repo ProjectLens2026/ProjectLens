@@ -40,6 +40,7 @@ function source(name) {
 const component = name => source(path.resolve(__dirname,'../src/components',name)).default
 const projectView = render(component('ProjectTracker')), Board = component('TrackerBoard')
 const boardView = render(Board), Panel = component('TrackerActivityPanel')
+const Wbs = component('TrackerWbs')
 const PhaseSetup = component('TrackerPhaseSetup')
 const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree?.props ? [tree, ...nodes(tree.props.children)] : []
 const find = (tree, test) => { const el = nodes(tree).find(test); assert.ok(el, 'Missing element ' + test); return el }
@@ -51,10 +52,10 @@ const rows = tree => nodes(tree).filter(n => n.props.className === 'pt-row')
 const sample = (id, name, attrs={}) => ({task_id:id, task_code:id, task_name:name, status_code:'TK_NotStart',
   task_type:'TT_Task', early_start_date:'2026-01-03', early_end_date:'2026-02-10', ...attrs})
 const tasks = [
-  sample('DL-1','OFCI generator delivery ROMP01',{total_float_hr_cnt:'-8'}),
-  sample('DL-2','CFCI ladder tray delivery ROMP02'),
-  sample('M-1','NEA ROMP01',{task_type:'TT_FinMile'}),
-  sample('P-1','Design ROMP01',{status_code:'TK_Complete',act_end_date:'2026-01-02'}),
+  sample('DL-1','OFCI generator delivery ROMP01',{total_float_hr_cnt:'-8',wbs_path:['Site','Purchasing','Owner']}),
+  sample('DL-2','CFCI ladder tray delivery ROMP02',{wbs_path:['Site','Purchasing','Contractor']}),
+  sample('M-1','NEA ROMP01',{task_type:'TT_FinMile',wbs_path:['Site','Key dates']}),
+  sample('P-1','Design ROMP01',{status_code:'TK_Complete',act_end_date:'2026-01-02',wbs_path:['Site','Engineering']}),
 ]
 function version(id, day, scheduleType='update', current=false) {
   const activities = current ? tasks : [{...tasks[0], early_end_date:day}]
@@ -98,11 +99,27 @@ async function run() {
   assert.match(text(form),/4 matched/)
   button(form,'Cancel').props.onClick()
   assert.equal(writes.length,0)
-  button(board(),'Milestones').props.onClick()
+  const wbsView=render(Wbs)
+  const branch=name=>button(wbsView(find(board(),n=>n.type===Wbs).props),name).props.onClick()
+  assert.equal(nodes(board()).some(n=>n.props.className==='pt-tabs'),false)
+  assert.doesNotMatch(text(board()),/All work/i)
+  assert.equal(rows(board()).length,4)
+  branch('Key dates')
   assert.equal(rows(board()).length,1)
   assert.match(text(rows(board())),/M-1/)
-  button(board(),'Procurement').props.onClick()
+  assert.match(text(board()),/vs target/)
+  filter('Trace a milestone','M-1')
+  const milestonePanel=find(board(),n=>n.type===Panel).props
+  assert.equal(milestonePanel.row.code,'M-1')
+  milestonePanel.onClose()
+  branch('Purchasing')
   assert.equal(rows(board()).length,2)
+  assert.match(text(rows(board())),/DL-1/)
+  assert.match(text(rows(board())),/DL-2/)
+  assert.equal(nodes(board()).some(n=>n.props['aria-label']==='Trace a milestone'),false)
+  branch('All activities')
+  assert.equal(rows(board()).length,4)
+  branch('Purchasing')
   filter('Group','ROMP02')
   assert.match(text(rows(board())),/DL-2/)
   filter('Focus','Negative float')

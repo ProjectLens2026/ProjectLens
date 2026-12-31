@@ -20,6 +20,13 @@ function mount() { let tree; R.act(() => { tree = R.create(React.createElement(e
 function text(node) { return JSON.stringify(node.toJSON()) }
 ;(async () => {
   let tree = mount()
+  await R.act(async () => { api.request('p','old','/dashboard/tracker') })
+  assert.deepEqual(calls,[['route','/dashboard/tracker']],'Reopening the same file must enter the tracker')
+  calls=[]
+  await R.act(async () => { api.request('p','new','/dashboard/tracker') })
+  assert.deepEqual(calls,[['load','new'],['project','p'],['version','new'],['route','/dashboard/tracker']])
+  R.act(() => tree.unmount())
+  calls=[]; tree=mount()
   await R.act(async () => { api.request('p', 'new') })
   assert.deepEqual(calls.map(c => c[0]), ['load', 'project', 'version', 'route'])
   assert.ok(!text(tree).includes('Leaving'))

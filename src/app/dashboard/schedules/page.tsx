@@ -11,7 +11,7 @@ import {useProjectWorkspace} from '@/components/useProjectWorkspace'
 import {useControlWorkflow} from '@/components/useControlWorkflow'
 import {cloudId,decisionLabel} from '@/lib/controlWorkflow'
 import {useVersionNavigation} from '@/components/VersionNavigation'
-import {compareScheduleVersions,browserDate,scheduleDataDate} from '@/lib/versionBrowser'
+import {compareScheduleVersions,browserDate,scheduleDataDate,scheduleOpenPath} from '@/lib/versionBrowser'
 import {getSavedVersionXerSignedUrl} from '@/lib/supabase/db'
 import './versions.css'
 export default function ProjectSchedules(){
@@ -38,14 +38,23 @@ export default function ProjectSchedules(){
  const folderScope=folders.error?'all':folders.scope
  const scoped=filterFolderVersions(project.versions||[],folders.library,folderScope,folders.query,folders.sort,cloudId)
  const versions=workflow.loading||workflow.error?scoped:scoped.filter((v:any)=>decision==='all'||(reviewFor(v)?.disposition||'NOT_RECORDED')===decision)
- const available=(project.versions||[]).filter((v:any)=>!v.deletedAt&&!v.archivedAt).slice().sort(compareScheduleVersions)
+ const available=(project.versions||[]).filter((v:any)=>!v.deletedAt&&!v.archivedAt&&v.scheduleType!=='fragnet').sort(compareScheduleVersions)
  const date=(d?:string)=>d?browserDate(d):'Not recorded'
  const reviewDate=(d?:string)=>workflow.loading?'Loading…':workflow.error?'Unavailable':date(d)
  const path=folderScope==='all'?'All schedules':folderScope==='unfiled'?'Unfiled':folderPath(folders.library.folders,folderScope)
  return <main className="versions-root flex-1 min-h-0 overflow-y-auto" data-navigation-controls>
   <div className="versions-heading"><h2>Versions & uploads</h2><Link href={'/dashboard/projects?projectId='+encodeURIComponent(project.id)}>Manage versions</Link></div>
   <ScheduleControlReferences key={project.id} project={project} workflow={workflow}/>
-  <div className="versions-viewing"><label htmlFor="versions-view-select">Viewing XER</label><select id="versions-view-select" aria-label="Viewing schedule version" disabled={navigation.opening} value={version?.id||''} onChange={e=>navigation.request(project.id,e.target.value,'/dashboard/schedules')}><option value="">Choose a version</option>{available.map((v:any)=><option key={v.id} value={v.id}>{scheduleDataDate(v)?browserDate(scheduleDataDate(v)):'Date unavailable'} · {v.versionLabel||v.scheduleType||v.fileName}</option>)}</select><span>Viewing a file keeps your control references in place.</span></div>
+  {available.length>0&&<div className="versions-viewing">
+   <label htmlFor="versions-view-select">Open in Project Tracker</label>
+   <select id="versions-view-select" disabled={navigation.opening} value="" onChange={e=>{
+    if(e.target.value)navigation.request(project.id,e.target.value,'/dashboard/tracker')
+   }}>
+    <option value="" disabled>Choose a version</option>
+    {available.map((v:any)=><option key={v.id} value={v.id}>{scheduleDataDate(v)?browserDate(scheduleDataDate(v)):'Date unavailable'} · {v.versionLabel||v.fileName||v.scheduleType}{v.id===version?.id?' (selected)':''}</option>)}
+   </select>
+   <span>Opening a schedule keeps your control references in place.</span>
+  </div>}
   <details className="versions-mobile-folders"><summary>Schedule folders</summary><ScheduleFolderTree key={project.id}/></details>
   <div className="versions-toolbar"><input aria-label="Find a schedule submission" placeholder="Find a submission or file" value={folders.query} onChange={e=>folders.setQuery(e.target.value)}/><select aria-label="Filter schedule review decision" value={decision} disabled={workflow.loading||!!workflow.error} onChange={e=>setDecision(e.target.value)}><option value="all">All decisions</option><option value="APPROVED">Approved</option><option value="ACCEPTED_WITH_COMMENTS">Accepted with comments</option><option value="RETURNED_FOR_REVISION">Returned for revision</option><option value="NOT_RECORDED">Not recorded</option></select><select aria-label="Sort schedule submissions" value={folders.sort} onChange={e=>folders.setSort(e.target.value as FolderSort)}><option value="newest">Newest data date</option><option value="oldest">Oldest data date</option><option value="name">Submission name</option></select>{folders.library.can_edit&&!folders.error&&<button type="button" disabled={folders.busy} onClick={()=>setFolderEdit({action:'create',parent:!['all','unfiled'].includes(folders.scope)?folders.scope:null})}>+ New folder</button>}</div>
   <p className="versions-scope" aria-live="polite">{project.projectId||project.name} / <span>{path}</span> · {versions.length} submissions</p>
@@ -56,7 +65,15 @@ export default function ProjectSchedules(){
    const id=mapped(v),review=reviewFor(v),disposition=review?.disposition||'NOT_RECORDED'
    const role=workflow.loading?'Loading…':workflow.error?'Unavailable':id===workflow.control?.baseline_version_id?'Approved baseline':id===workflow.control?.update_version_id?'Active control update':'History / analysis only'
    return <tr key={v.id} className={version?.id===v.id?'versions-selected':''}>
-    <td data-label="Submission"><button type="button" className="versions-submission" disabled={navigation.opening} onClick={()=>navigation.request(project.id,v.id,'/dashboard/schedules')}>{v.versionLabel||v.scheduleType||'Schedule'}</button><p className="versions-filename">{v.fileName}</p><p className="versions-filename">{folders.loading?'Loading folder…':folders.error?'Folder unavailable':folderPath(folders.library.folders,folderForVersion(folders.library,id))}</p></td>
+    <td data-label="Submission">
+     <button type="button" className="versions-submission" disabled={navigation.opening}
+      title={v.scheduleType==='fragnet'?'Select fragnet':'Open in Project Tracker'}
+      onClick={()=>navigation.request(project.id,v.id,scheduleOpenPath(v.scheduleType))}>
+      <span className="block hover:underline">{v.versionLabel||v.scheduleType||'Schedule'}</span>
+      <span className="versions-filename block hover:underline">{v.fileName}</span>
+     </button>
+     <p className="versions-filename">{folders.loading?'Loading folder…':folders.error?'Folder unavailable':folderPath(folders.library.folders,folderForVersion(folders.library,id))}</p>
+    </td>
     <td data-label="Data date">{date(scheduleDataDate(v))}</td><td data-label="Uploaded">{date(v.uploadedAt)}</td><td data-label="Reviewed">{reviewDate(review?.reviewed_at)}</td>
     <td data-label="Review decision"><span className="versions-decision" data-decision={workflow.loading||workflow.error?'UNKNOWN':disposition}>{workflow.loading?'Loading…':workflow.error?'Unavailable':decisionLabel(review?.disposition)}</span>{review?.decided_at&&!workflow.loading&&!workflow.error&&<p className="versions-decision-date">{date(review.decided_at)}</p>}</td>
     <td data-label="Approved">{reviewDate(review?.approved_at)}</td><td data-label="Control role">{role}</td>

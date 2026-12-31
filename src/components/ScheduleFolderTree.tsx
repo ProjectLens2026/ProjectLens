@@ -5,7 +5,7 @@ import { Folder, Files, Inbox, ChevronDown, ChevronRight } from 'lucide-react';
 import { cloudId } from '@/lib/controlWorkflow';
 import type { ScheduleVersion } from '@/lib/projectStore';
 import { filterFolderVersions, folderForVersion, orderedFolders, descendants } from '@/lib/scheduleFolders';
-import { browserDate, scheduleDataDate } from '@/lib/versionBrowser';
+import { browserDate, scheduleDataDate, scheduleOpenPath } from '@/lib/versionBrowser';
 import { PROJECT_TABS, workspaceTab } from '@/lib/projectWorkspace';
 import { useProjectWorkspace } from './useProjectWorkspace';
 import { useVersionNavigation } from './VersionNavigation';
@@ -40,7 +40,15 @@ export default function ScheduleFolderTree({ dark = false }: {
         else
             router.push('/dashboard/schedules');
     } }
-    function openVersion(id: string) { const tab = workspaceTab(path); navigation.request(project.id, id, PROJECT_TABS.find(t => t.label === tab)?.href || '/dashboard/schedules'); }
+    function openVersion(id: string) {
+        const file = versions.find(v => v.id === id);
+        if (!file) return;
+        const tab = workspaceTab(path);
+        const current = PROJECT_TABS.find(t => t.label === tab)?.href;
+        const route = current && current !== '/dashboard/schedules' && current !== '/dashboard/tracker'
+            ? current : scheduleOpenPath(file.scheduleType);
+        navigation.request(project.id, id, route);
+    }
     async function reorder(id: string, direction: number) { setError(''); try {
         await state.mutate({ action: 'reorder', id, direction });
     }

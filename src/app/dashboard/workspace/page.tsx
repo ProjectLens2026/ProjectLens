@@ -40,8 +40,8 @@ export default function PortfolioWorkspace(){
    const project=await ensureWorkspaceProject(row.id)
    if(ticket!==generation.current)return
    const version=workspaceVersion(project,project.id===state.project?.id?state.version?.id:rememberedProjectVersion(project.id))
-   if(!version){setActiveProjectId(project.id);setActiveVersionId(null);router.push('/dashboard/schedules');return}
-   navigation.request(project.id,version.id,'/dashboard/schedules')
+   if(!version){setActiveProjectId(project.id);setActiveVersionId(null);router.push('/dashboard/tracker');return}
+   navigation.request(project.id,version.id,'/dashboard/tracker')
   }catch(e){if(ticket===generation.current)setError(String((e as any)?.message||e))}
   finally{if(ticket===generation.current)setBusy(false)}
  }
@@ -83,7 +83,7 @@ export default function PortfolioWorkspace(){
      <h2><button type="button" className="portfolio-project-id" disabled={busy||navigation.opening} onClick={()=>open(row)}>{row.project_code||row.name}</button></h2>
      <span className="portfolio-status" data-status={row.status}>{String(row.status||'Not recorded').replace(/_/g,' ')}</span>
     </div>
-    <p className="portfolio-project-name">{row.name}</p>
+    <p className="portfolio-project-name"><button type="button" className="text-left hover:underline" disabled={busy||navigation.opening} onClick={()=>open(row)}>{row.name}</button></p>
     <p className="portfolio-address">{row.address||'Address not recorded'}</p>
     <p className="portfolio-stage">Stage: {row.stage||'Not recorded'}</p>
     <div className="portfolio-card-footer">

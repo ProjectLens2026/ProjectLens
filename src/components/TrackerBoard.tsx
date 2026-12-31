@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import type { Project, ScheduleVersion } from '@/lib/projectStore'
-import { displayDate as date, areas, startDay, finishDay, groupRows, metrics, procurement, type Tracker, type TrackerRow } from '@/lib/projectTracker'
+import { displayDate as date, startDay, finishDay, groupRows, metrics, type Tracker, type TrackerRow } from '@/lib/projectTracker'
 import { downloadOverviewXlsx } from '@/lib/overviewXlsx'
 import { trackerSheets } from '@/lib/trackerWorkbook'
 import type { PhasePlan } from '@/lib/trackerPhase'
@@ -37,8 +37,7 @@ const flags:Record<string,(r:TrackerRow)=>boolean>={
   'Unassigned groups':r=>r.phase==='Unassigned',
   'Review flags':r=>r.flags.length>0,
 }
-const scope=(r:TrackerRow,view:string)=>view==='All work'||(view==='Milestones'?r.milestone:view==='Procurement'?procurement(r.area):r.area===view)
-const empty={view:'All work',phase:'',status:'',flag:'',search:'',change:''}
+const empty={phase:'',status:'',flag:'',search:'',change:''}
 const limit=30
 const sorters:Record<string,(r:TrackerRow)=>string|number|null>={
   Activity:r=>r.code,Group:r=>r.phase,Start:r=>r.start,Finish:r=>r.finish,Baseline:r=>r.base,Previous:r=>r.prior,Current:r=>r.event,
@@ -68,9 +67,9 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
   const patch=(change:Partial<typeof empty>)=>{setFilter(old=>({...old,...change}));setPage(0)}
   const {rows,absent}=tracker
   const byId=useMemo(()=>new Map(rows.map(r=>[r.t.task_id,r])),[rows])
-  const {view,phase,search,status,flag,change}=filter
+  const {phase,search,status,flag,change}=filter
   function selectBranch(id:string){
-    setDirect(false);setNodeId(id);patch({view:'All work'})
+    setDirect(false);setNodeId(id);setPage(0)
   }
   function reset(){setWbsKey(old=>old+1);patch(empty);setDates(allDates);setNodeId('');setDirect(false)}
   const scoped=useMemo(()=>!selected?rows:rows.filter(r=>{
@@ -91,7 +90,7 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
   const filtered=useMemo(()=>{
     const words=search.trim().toLowerCase().split(/\s+/)
     const subset=inPhase.filter(r=>{
-      if(!scope(r,view)||status&&r.status!==status||flag&&!flags[flag](r))return false
+      if((status&&r.status!==status)||(flag&&!flags[flag](r)))return false
       if(hasRef&&change&&!changes[change](r,reference))return false
       if(!search.trim())return true
       const haystack=[r.code,r.t.task_name,r.wbs,r.phase,r.area,r.action?.owner,r.action?.note].join(' ').toLowerCase()
@@ -106,7 +105,7 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
       if(y===''||y===null)return -1
       return (x<y?-1:1)*(sort.asc?1:-1)
     })
-  },[inPhase,view,status,search,flag,sort,hasRef,reference,change])
+  },[inPhase,status,search,flag,sort,hasRef,reference,change])
   const picked=byId.get(detail)
   const summary=useMemo(()=>{
     const matched=filtered.filter(r=>r[reference].match==='Matched')
@@ -127,15 +126,13 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
   const maxPage=Math.max(0,Math.ceil(filtered.length/limit)-1), pageNum=Math.min(page,maxPage)
   const visible=filtered.slice(pageNum*limit,(pageNum+1)*limit)
   const hasOwner=rows.some(r=>r.area==='OFCI'), hasContractor=rows.some(r=>r.area==='CFCI')
-  const views=['All work','Milestones',...(rows.some(r=>procurement(r.area))?['Procurement']:[]),
-    ...areas.filter(x=>x!=='Milestone'&&(x!=='Other procurement'||hasOwner||hasContractor)&&rows.some(r=>r.area===x))]
-  const milestoneOptions=view==='Milestones'?filtered.filter(r=>r.milestone):[]
+  const milestonesOnly=filtered.length>0&&filtered.every(r=>r.milestone)
   const showBlocked=groupSummary.some(group=>group.blocks>0)
   const unmatched=Object.entries(project.controlBasis?.trackerActions||{}).filter(([key])=>!rows.some(r=>r.unique&&r.code===key))
   function exportRows(){
     setExportError('')
     try {
-      const criteria=[phase||'All groups',view,status,flag,search,hasRef&&change,selected?.path.join(' › '),selected&&direct&&'Direct activities only'].filter(Boolean).join(' · ')
+      const criteria=[phase||'All groups',status,flag,search,hasRef&&change,selected?.path.join(' › '),selected&&direct&&'Direct activities only'].filter(Boolean).join(' · ')
       downloadOverviewXlsx(trackerSheets(filtered,plan,absent,[...notes,criteria,describeDates(dates,tracker.dd)],headings,{tree,reference,scope:selected?.id}),
         (project.projectId||project.name)+'_Tracker_'+(tracker.dd||'undated')+'.xlsx')
     }catch(e){setExportError(e instanceof Error?e.message:'Could not export the selection.')}
@@ -157,8 +154,8 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
     <div data-navigation-controls><TrackerDates value={dates} dataDate={tracker.dd} onChange={next=>{setDates(next);setPage(0);if(flag==='Next 14 days')patch({flag:''})}}/></div>
     {((dates.field==='previous'&&!hasPrevious)||(dates.field==='baseline'&&!hasBaseline))&&dates.period!=='all'&&<p className="pt-warning">Choose a comparison schedule above or select another date field.</p>}
     <section className="pt-tiles"  aria-label="Project totals for selected group">
-      {cards.map(([name,value,st,f],i)=><button key={name} data-tone={i} aria-pressed={flag===f&&status===st&&view==='All work'&&!search}
-        onClick={()=>{if(f==='Next 14 days')setDates(allDates);patch({...empty,phase,...(flag===f&&status===st&&view==='All work'&&!search?{}:{flag:f,status:st})})}}>
+      {cards.map(([name,value,st,f],i)=><button key={name} data-tone={i} aria-pressed={flag===f&&status===st&&!search}
+        onClick={()=>{if(f==='Next 14 days')setDates(allDates);patch({...empty,phase,...(flag===f&&status===st&&!search?{}:{flag:f,status:st})})}}>
         <span>{name}</span><strong>{value}</strong>
       </button>)}
     </section>
@@ -191,9 +188,6 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
         <WbsTrail tree={tree} selected={selected} onSelect={selectBranch}/>
         {selected&&<label><input type="checkbox" checked={direct} onChange={e=>{setDirect(e.target.checked);setPage(0)}}/> Direct only ({selected.direct.length})</label>}
       </div>
-      <div className="pt-tabs" data-navigation-controls>{views.map(v=><button key={v} aria-pressed={view===v} onClick={()=>patch({view:v,flag:flag==='Open deliveries'&&!['All work','Procurement','OFCI','CFCI'].includes(v)?'':flag})}>
-        {v}<span>{fmt(inPhase.filter(r=>scope(r,v)).length)}</span>
-      </button>)}</div>
       <div className="pt-filters" data-navigation-controls>
         <select value={phase} aria-label="Group" onChange={e=>patch({phase:e.target.value})}>
           <option value="">All groups</option>{phaseChoices.map(g=><option key={g.name} value={g.name}>{g.name} ({g.items.length})</option>)}</select>
@@ -204,11 +198,11 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
         <input type="search" aria-label="Search activities" value={search} onKeyDown={e=>{if(e.key==='Enter'&&filtered.length===1){e.preventDefault();setDetail(filtered[0].t.task_id)}}} placeholder="Find an ID, task, owner or RFI" onChange={e=>patch({search:e.target.value})}/>
         <button className="pt-link" onClick={reset}>Reset</button>
       </div>
-      {milestoneOptions.length>0&&<div className="pt-quick-milestones" data-navigation-controls>
+      {milestonesOnly&&<div className="pt-quick-milestones" data-navigation-controls>
         <label>Trace a milestone
           <select aria-label="Trace a milestone" value="" onChange={e=>{if(e.target.value)setDetail(e.target.value)}}>
-            <option value="">Select from {fmt(milestoneOptions.length)} milestones in this view</option>
-            {milestoneOptions.map(r=><option key={r.t.task_id} value={r.t.task_id}>
+            <option value="">Select a milestone</option>
+            {filtered.map(r=><option key={r.t.task_id} value={r.t.task_id}>
               {r.t.task_name} · {r.t.task_code} · {date(r.event)}</option>)}
           </select>
         </label>
@@ -230,7 +224,7 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
           {i?'Last finish':'First start'} · {date(before)} → {date(now)} <b className={shiftClass(n)}>{shift(n)}</b></span>)}
       </div>}
       <div className="pt-bar">
-        <div><strong>{fmt(filtered.length)} {filtered.length===1?'activity':'activities'}</strong><span> · {phase||'All groups'} · {flag||view}</span></div>
+        <div><strong>{fmt(filtered.length)} {filtered.length===1?'activity':'activities'}</strong><span> · {phase||'All groups'}{flag&&' · '+flag}</span></div>
         <div className="pt-pager"><button disabled={pageNum===0} aria-label="Previous page" onClick={()=>setPage(pageNum-1)}>‹</button>{pageNum+1} / {maxPage+1}
         <button disabled={pageNum===maxPage} aria-label="Next page" onClick={()=>setPage(pageNum+1)}>›</button></div>
         <button className="pt-button pt-solid" onClick={exportRows} disabled={!filtered.length||busy}>Export Excel ↓</button>
@@ -241,7 +235,7 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
         {hasRef&&<>{head('Start Δ')}{head('Finish Δ')}<th>WBS change</th></>}
         {flag.includes('action')||flag==='Blocked'?<><th>Owner</th>{head('Action due')}<th>Next action</th></>:null}
 
-        {view==='Milestones'&&<><th>Contract</th><th>vs target</th></>}
+        {milestonesOnly&&<><th>Contract</th><th>vs target</th></>}
         <th>Full WBS</th><th>Review flags</th>
         </tr></thead><tbody>{visible.map(r=><tr key={r.t.task_id}>
           <td className="pt-sticky"><button className="pt-row" title={r.wbs} onClick={()=>setDetail(r.t.task_id)}>
@@ -256,11 +250,11 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
           {hasRef&&<><td>{delta(r[reference].deltaStart)}</td><td>{delta(r[reference].deltaFinish)}</td><td>{r[reference].wbsChange}</td></>}
           {(flag.includes('action')||flag==='Blocked')&&<><td>{r.action?.owner||'—'}</td><td>{date(r.action?.due)}</td><td className="pt-wrap">{r.action?.note}</td></>}
 
-          {view==='Milestones'&&<><td>{date(r.target)}</td><td>{delta(r.deltaTarget)}</td></>}
+          {milestonesOnly&&<><td>{date(r.target)}</td><td>{delta(r.deltaTarget)}</td></>}
           <td className="pt-wrap">{r.wbs}</td>
           <td className="pt-wrap">{r.flags.join(' · ')||'—'}</td>
         </tr>)}</tbody></table></div>
-      {!visible.length&&<p className="pt-notice">No activities match these filters. <button className="pt-link" onClick={reset}>Show all work</button></p>}
+      {!visible.length&&<p className="pt-notice">No activities match these filters. <button className="pt-link" onClick={reset}>Reset filters</button></p>}
       <footer>Select an activity to trace both directions or record an action. Later and earlier counts use finish dates or start milestones. Negative Δ means later in calendar days. Float is in working days.</footer>
     </section>
     </div>
@@ -268,7 +262,7 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
       <div className="pt-scroll pt-table-wrap"><table><thead><tr><th>Source</th><th>Group</th><th>Activity ID</th><th>Activity</th><th>Start</th><th>Finish</th><th>Original WBS</th></tr></thead>
         <tbody>{absent.map(({task,from,phase:area})=><tr key={from+task.task_id}><td>{from}</td><td>{area}</td><td>{task.task_code}</td><td>{task.task_name}</td><td>{date(startDay(task))}</td><td>{date(finishDay(task))}</td><td>{task.wbs_path?.join(' / ')||task.wbs_name||'—'}</td></tr>)}</tbody></table></div></details>}
     <details className="pt-summary"><summary>How to read this tracker</summary>
-      <p className="pt-notice">WBS branches come from the selected schedule. Work categories are additional filters. Selecting a branch resets the category. Tiles follow WBS, group and date filters. The 14-day shortcut always starts at the data date. Delivery counts include procurement activities with delivery or shipment wording. The 14-day shortcut includes open events from the data date through day 13. Completed activities are counted equally, regardless of cost or duration. Milestones can also appear in a work category.</p>
+      <p className="pt-notice">Select a WBS branch to see its activities and all lower levels. Choose Direct only to exclude lower levels. Tiles follow WBS, group and date filters. The 14-day shortcut includes open events from the data date through day 13. Delivery counts include procurement activities with delivery or shipment wording. Completed activities are counted equally, regardless of cost or duration.</p>
       <p className="pt-notice">Comparisons use unique activity IDs. A blank comparison means no usable match or date. New IDs are compared with the previous update when available, otherwise the baseline. An absent ID may have changed. Contract dates come from explicitly mapped project milestones. Negative float and completed predecessors are review indicators. A recorded blocker requires a project team member to mark it blocked.</p></details>
     {picked&&<ActivityPanel key={picked.t.task_id} row={picked} plan={plan} project={project} version={version} canEdit={canEdit} saving={saving}
       commit={commit} tree={tree} byId={byId} reference={reference} notes={notes}

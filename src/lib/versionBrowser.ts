@@ -1,6 +1,11 @@
 import type { ScheduleVersion } from './projectStore'
 import { versionDataDate } from './sourceScheduleDate'
 
+// Fragnets are managed separately from the baseline and update tracker.
+export function scheduleOpenPath(scheduleType?: string | null) {
+  return scheduleType === 'fragnet' ? '/dashboard/schedules' : '/dashboard/tracker'
+}
+
 // Schedule dates are calendar dates, not upload timestamps or UTC instants.
 export function scheduleDataDate(v: ScheduleVersion): string {
   const raw = versionDataDate(v)

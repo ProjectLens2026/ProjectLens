@@ -18,9 +18,14 @@ function hooks(){let slots=[],cursor=0,pending=[];const api={...React,useState(i
 const settle=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve()}
 async function main(){
  let project={id:'p1'},pathname='/dashboard/schedules',rpcCalls=[],pending=[],failWrite=false,readOnly=false
- const h=hooks(),Provider=load('src/components/ScheduleFoldersProvider.tsx',{'react':h.api,'next/navigation':{usePathname:()=>pathname},'@/lib/supabase/client':{createClient:()=>({rpc:async(name,args)=>{rpcCalls.push({name,args});if(name.endsWith('_state'))return {data:{...library,can_edit:!readOnly},error:null};if(failWrite)return {error:{message:'Revision changed'}};return new Promise(resolve=>pending.push(resolve))}})},'@/lib/controlWorkflow':{cloudId:x=>x},'@/lib/projectStore':{ensureWorkspaceProject:async()=>project},'@/lib/scheduleFolders':lib,'./useProjectWorkspace':{useProjectWorkspace:()=>({project})}}).default
+ const folderWindow={location:{search:''}}
+ const h=hooks(),Provider=load('src/components/ScheduleFoldersProvider.tsx',{'react':h.api,'next/navigation':{usePathname:()=>pathname},'@/lib/supabase/client':{createClient:()=>({rpc:async(name,args)=>{rpcCalls.push({name,args});if(name.endsWith('_state'))return {data:{...library,can_edit:!readOnly},error:null};if(failWrite)return {error:{message:'Revision changed'}};return new Promise(resolve=>pending.push(resolve))}})},'@/lib/controlWorkflow':{cloudId:x=>x},'@/lib/projectStore':{ensureWorkspaceProject:async()=>project},'@/lib/scheduleFolders':lib,'./useProjectWorkspace':{useProjectWorkspace:()=>({project})}},{window:folderWindow,URLSearchParams}).default
  const render=()=>h.render(()=>Provider({children:null})).props.value
  let state=render();await settle();state=render();assert.equal(state.library.revision,4)
+ pathname='/dashboard/tracker';folderWindow.location.search='?project=p1&folder=year'
+ state=render();await settle();state=render();assert.equal(state.scope,'year')
+ pathname='/dashboard/schedules';folderWindow.location.search='?project=p2&folder=update'
+ state=render();await settle();state=render();assert.equal(state.scope,'year','Ignore another project’s folder')
  state.setScope('base');state=render();assert.equal(state.scope,'base')
  failWrite=true;await assert.rejects(state.mutate({action:'rename',id:'base',name:'Changed'}),/Revision changed/);state=render();assert.equal(state.library.folders[0].name,'Baseline Schedules','Failed writes must not mutate displayed data')
  failWrite=false;const writing=state.mutate({action:'rename',id:'base',name:'Approved Plans'});await settle()
@@ -48,7 +53,7 @@ async function main(){
  let tree=treeHooks.render(()=>Tree({dark:true}))
  assert.ok(html(tree).includes('Baseline Schedules')&&html(tree).includes('undated.xer'))
  const updateButton=walk(tree,n=>n.type==='button'&&html(n).includes('update.xer'))[0]
- updateButton.props.onClick();assert.deepEqual(opened.pop(),['p1','v2','/dashboard/schedules'])
+ updateButton.props.onClick();assert.deepEqual(opened.pop(),['p1','v2','/dashboard/tracker'])
  walk(tree,n=>n.type==='button'&&n.props['aria-label']==='New schedule folder')[0].props.onClick()
  tree=treeHooks.render(()=>Tree({dark:true}));assert.equal(walk(tree,n=>n.type===dialogStub.default)[0].props.edit.action,'create')
  walk(tree,n=>n.type==='input'&&n.props.type==='search')[0].props.onChange({target:{value:'base'}});assert.equal(ctx.query,'base')
