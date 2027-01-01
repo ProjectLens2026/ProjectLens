@@ -1,0 +1,45 @@
+dialog.mn-dialog{margin:auto;padding:0;width:min(740px,96vw);max-width:96vw;max-height:92dvh;overflow:auto;overscroll-behavior:contain;scroll-padding-top:90px;border:1px solid #d6e2ef;border-radius:13px;background:#fff;color:#183654;font:14px/1.5 Inter,Arial,sans-serif;box-shadow:0 18px 75px #081c3854;overflow-wrap:anywhere}
+.mn-dialog::backdrop{background:#112c4c66}
+.mn-head,.mn-dialog h2,.mn-line,.mn-dialog button,.mn-link,.mn-controls{display:flex;align-items:center;gap:8px}
+.mn-head{justify-content:space-between;position:sticky;top:0;z-index:1;padding:16px 21px;background:white;border-bottom:1px solid #dae4ee}
+.mn-head h2{font-size:19px;font-weight:700;letter-spacing:-.5px}
+.mn-head h2 svg,.mn-dialog article strong{color:#1759ae}
+.mn-head p,.mn-dialog small,.mn-muted,.mn-picker p{color:#506a86;font-size:12.5px}
+.mn-dialog .mn-wrap{padding:14px 21px 22px}
+.mn-dialog fieldset{background:#f4f8fd;border:1px solid #dce6f1;padding:15px;margin:12px 0;border-radius:10px;min-width:0}
+.mn-dialog :is(input,textarea,select){display:block;min-width:0;max-width:100%;width:100%;background:white;border:1px solid #c5d3e2;border-radius:6px;color:#213f61;font:400 14px/1.5 Inter,Arial,sans-serif;padding:8px 10px}
+.mn-dialog label{font-size:13px;font-weight:600;display:block}
+.mn-dialog label :is(textarea,input){margin-top:4px}
+.mn-dialog textarea{resize:vertical}
+.mn-dialog button{border-radius:6px;border:1px solid #c9d8e7;background:white;padding:7px 11px;min-height:34px;white-space:nowrap;font-size:13px;font-weight:600;color:#1756a5;justify-content:center}
+.mn-dialog button:enabled:hover{background:#eaf3ff}
+.mn-dialog :focus-visible{outline:2px solid #3075cd;outline-offset:1px}
+.mn-dialog button:disabled{opacity:.55}
+.mn-dialog button.mn-save{background:#1362d6;color:white;border-color:#1362d6}
+.mn-dialog button.mn-save:enabled:hover{background:#114ca3}
+.mn-line,.mn-link,.mn-controls{flex-wrap:wrap}
+.mn-line input,.mn-line label,.mn-line h3,.mn-line b,.mn-link span{flex:1;min-width:0}
+.mn-line select{width:40%;max-width:240px;text-overflow:ellipsis}
+.mn-dialog fieldset .mn-line{align-items:end;margin-bottom:10px}
+.mn-dialog fieldset .mn-line button{min-height:39px}
+.mn-link{font-size:13px;color:#1655a2;margin:0 0 11px}
+.mn-picker{margin-bottom:10px}
+.mn-picker>div{max-height:140px;overflow:auto;background:white}
+.mn-picker button{width:100%;white-space:normal;border-width:0 0 1px;border-radius:0;text-align:left;justify-content:start}
+.mn-controls{justify-content:flex-end;margin-top:10px}
+.mn-dialog [role=status]:not(:empty){padding:8px 12px;border-left:3px solid #d58519;background:#fff7e7;color:#694614;font-size:13px}
+.mn-tools{margin:18px 0 10px}
+.mn-tools h3{font-size:15px;font-weight:700}
+.mn-dialog article{padding:12px 0;border-bottom:1px solid #dbe4ee}
+.mn-dialog article :is(p,strong){display:block;white-space:pre-wrap;margin:5px 0}
+.mn-dialog article strong{font-size:13px;font-weight:600}
+.mn-dialog article button,.mn-dialog .mn-link button{min-height:30px;padding:4px 8px}
+.mn-dialog summary{cursor:pointer;color:#1759ae;font-size:13px;font-weight:600;margin-top:6px}
+.mn-dialog details div{margin-top:7px;padding:10px 13px;background:#f5f8fc;border-radius:5px}
+.mn-line+.mn-muted{margin:16px 0 5px}
+@media(max-width:550px){
+  .mn-head,.mn-dialog .mn-wrap,.mn-dialog fieldset{padding:11px}
+  .mn-dialog .mn-line :is(input[type=search],label,h3){flex-basis:100%}
+  .mn-dialog .mn-line select{width:100%;max-width:100%}
+  .mn-dialog textarea{min-height:95px}
+}

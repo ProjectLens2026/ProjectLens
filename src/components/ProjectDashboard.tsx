@@ -1,6 +1,9 @@
 'use client'
 
 import {useMemo,useState,useEffect} from 'react'
+import {useSearchParams, useRouter} from 'next/navigation'
+import {ClipboardList} from 'lucide-react'
+import MeetingBrief from './MeetingBrief'
 import Link from 'next/link'
 import {ArrowUpRight,CalendarDays,BellRing,TriangleAlert,Flag,ListChecks,Unlink,Clock3,Layers} from 'lucide-react'
 import type {ScheduleVersion} from '@/lib/projectStore'
@@ -25,6 +28,19 @@ const id=(r:TrackerRow)=>r.t.task_id
 const arrow=<ArrowUpRight size={16} aria-hidden="true"/>
 
 export default function ProjectDashboard(p:DashboardSource){
+  const router=useRouter(), query=useSearchParams()
+  const brief=query.get('brief')==='1'
+  function change(view:boolean){
+    const params=new URLSearchParams(query.toString())
+    if(view)params.set('brief','1')
+    else params.delete('brief')
+    const url='/dashboard/overview'+(params.size?'?'+params.toString():'')
+    if(view)router.push(url)
+    else router.replace(url)
+  }
+  return brief?<MeetingBrief p={p} onClose={()=>change(false)}/>:<DailyDashboard {...p} openBrief={()=>change(true)}/>
+}
+function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
   const {project,version,tracker,plan,tree,analysis,base,prior,choices,hasBaseline,hasPrevious}=p
   const {rows,dd,absent}=tracker
   const [today,setToday]=useState(localDay),[period,periodTo]=useState('today'),[custom,pickDay]=useState('')
@@ -120,6 +136,7 @@ export default function ProjectDashboard(p:DashboardSource){
       <div><h1>Project dashboard</h1><div className="pd-heading"><span>{caption}</span>
         <span className={today!==dd?'pd-age':''}><Clock3 size={14}/>{ageLabel(dd,today)}</span></div></div>
       <div className="pd-options">
+        <button className="pd-actions-jump" onClick={p.openBrief}><ClipboardList size={16}/>Meeting brief</button>
         <button className="pd-actions-jump" onClick={()=>reveal(n=>n+1)}>
           <ListChecks size={16}/>Team actions <b>{myCount?fmt(myCount)+' mine today':fmt(savedActions.length)}</b>
         </button>

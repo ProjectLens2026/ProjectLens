@@ -16,6 +16,10 @@ import '../tracker/project-tracker.css'
 import './dashboard.css'
 import './alerts.css'
 import './daily.css'
+import './meeting.css'
+import './meetingAgenda.css'
+import './meetingEvidence.css'
+import './meetingNotes.css'
 
 export default function ProjectOverviewPage(){
   const {ready,project,version:selected}=useProjectWorkspace()

@@ -119,7 +119,7 @@ export default function UploadPage() {
     // Always open the exact submission whose storage and filing were verified.
     if (getActiveProjectId() !== savedIdentity.projectId) setActiveProjectId(savedIdentity.projectId)
     if (getActiveVersionId() !== savedIdentity.versionId) setActiveVersionId(savedIdentity.versionId)
-    router.push(route)
+    router.push(savedIdentity.openBrief ? route + '&brief=1' : route)
   }
   async function retryFiling() {
     if (!savedUpload || uploadLock.current) return
@@ -547,7 +547,8 @@ export default function UploadPage() {
             sequenceNumber: nextSeq,
           })
           updateProjectControlBasis(selectedProjectId, { facilityType })
-          savedIdentity={projectId:selectedProjectId,versionId:version.id,folderId:destination.folderId}
+          savedIdentity={projectId:selectedProjectId,versionId:version.id,folderId:destination.folderId,
+            openBrief:scheduleType!=='fragnet' && /\.xer$/i.test(version.fileName)}
           setSavedUpload(savedIdentity)
           const updated = addVersionToProject(selectedProjectId, version, {onCloudSave:pending=>{pendingCloudSave=pending}})
           if(!updated)throw Error('The project could not be found. The submission was not saved.')
@@ -592,7 +593,7 @@ export default function UploadPage() {
             controlBasis: { facilityType },
             version,
           })
-          savedIdentity={projectId:newProj.id,versionId:version.id,folderId:null}
+          savedIdentity={projectId:newProj.id,versionId:version.id,folderId:null,openBrief:/\.xer$/i.test(version.fileName)}
           setSavedUpload(savedIdentity)
           console.log('[ControlLens] Created new project', {
             id: newProj.id,

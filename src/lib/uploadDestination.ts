@@ -3,6 +3,7 @@ import { cloudId } from './controlWorkflow';
 import { validLibrary } from './scheduleFolders';
 import { PROJECT_DASHBOARD } from './projectWorkspace';
 export interface UploadTarget {
+    openBrief?: boolean;
     projectId: string;
     versionId: string;
     folderId: string | null;

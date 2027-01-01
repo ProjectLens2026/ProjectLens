@@ -1,0 +1,40 @@
+.mb-root .evidence :is(.padded,.note,.step,.source,.me-neighbors,.srow,.me-values,.me-note,.delta){overflow-wrap:anywhere;white-space:normal}
+.mb-root .evidence .me-open{width:100%;text-align:left;line-height:1.42;font-size:inherit}
+.mb-root .evidence .me-open:not(:disabled):hover{background:#eaf3ff}
+.mb-root .evidence .me-open:focus-visible{outline-offset:-3px;outline:2px solid #2066dd}
+.mb-root .evidence .srow.me-open{height:auto;min-height:55px;font-size:13.5px;padding-block:6px}
+.mb-root .evidence .srow.col span{white-space:normal}
+.mb-root .evidence .srow.col{padding-block:6px}
+.mb-root .evidence .srow>:first-child,.mb-root .evidence .step>span:nth-child(2){min-width:0}
+.mb-root .evidence .step>strong{white-space:nowrap}
+.mb-root .evidence .step{padding-block:5px}
+.mb-root .evidence .step small,.mb-root .evidence .me-open small,.mb-root .evidence .me-values small{display:block}
+.mb-root .evidence .step .node{flex-shrink:0}
+.mb-root .evidence .me-early,.mb-root .evidence .me-better,.mb-root .evidence .me-better svg{color:#047262}
+.mb-root .evidence .delta.me-better{background:#edf9f5}
+.mb-root .evidence .delta.me-neutral{background:#edf4fd;color:#254c79}
+.mb-root .evidence .delta.me-neutral svg{color:#254c79}
+.mb-root .evidence .delta:is(.me-neutral,.me-better) p{color:#3c5570}
+.mb-root .evidence .me-values{padding:12px 22px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-items:center;border-top:1px solid var(--line)}
+.mb-root .evidence .me-values b{font-size:13px;color:#3e5770}
+.mb-root .evidence .me-compare[data-reference=false] .me-values{grid-template-columns:1fr 1fr}
+.mb-root .evidence .me-neighbors{max-height:344px;overflow:auto;scroll-padding-top:45px}
+.mb-root .evidence .me-neighbors h3{background:#f5f8fc;padding:10px 22px;font-size:14px;position:sticky;top:0;border-top:1px solid var(--line)}
+.mb-root .evidence .me-note{padding:13px 22px;font-size:13px;color:#556b83}
+.mb-root .evidence .me-row{display:grid;gap:10px;padding:10px 22px;grid-template-columns:1fr auto;border-top:1px solid var(--line)}
+.mb-root .evidence .me-row span:last-child{text-align:right}
+.mb-root .evidence .me-row small{margin-top:3px;font-size:12px}
+.mb-root .evidence .me-row b{font-size:13px}
+.mb-root .evidence .scopetable{max-height:525px;overflow:auto;scroll-padding-top:60px}
+.mb-root .evidence .scopetable .col{position:sticky;top:0;z-index:1}
+@media(max-width:740px){
+  .mb-root .evidence :is(.me-values,.me-row,.me-note,.me-neighbors h3){padding:10px 12px;font-size:12px;gap:6px}
+  .mb-root .evidence .scopetable .srow.col{display:none}
+  .mb-root .evidence .scopetable .srow.me-open{display:grid;grid-template-columns:1fr 1fr;padding:12px 14px;gap:9px;min-width:0}
+  .mb-root .evidence .scopetable .srow.me-open span:first-child{grid-column:1/-1}
+  .mb-root .evidence .scopetable .srow.me-open [data-label]::before{content:attr(data-label);display:block;color:#45607a;font-weight:500;font-size:12px;margin-bottom:3px}
+  .mb-root .evidence .scopetable .srow.me-open .pill{display:inline-flex}
+  .mb-root .evidence .path{margin:0 12px 9px}
+  .mb-root .evidence .step{gap:10px}
+  .mb-root .evidence .step :is(b,strong){font-size:12px}
+}

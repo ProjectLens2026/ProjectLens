@@ -12,7 +12,7 @@ import { wbsTree } from '@/lib/trackerWbs'
 import TrackerBoard from './TrackerBoard'
 import TeamActions from './TeamActions'
 
-export type TrackerEdits=Pick<ProjectControlBasis,'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'>
+export type TrackerEdits=Pick<ProjectControlBasis,'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'|'meetingBriefs'>
 export type CommitTracker=(edits:TrackerEdits)=>Promise<boolean>
 export type TrackerProps={
   project:Project; version:ScheduleVersion; assignedBaselineId?:string; canEdit:boolean

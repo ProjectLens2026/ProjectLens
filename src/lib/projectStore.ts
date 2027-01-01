@@ -247,6 +247,7 @@ export type MilestoneVarianceSettings = {
 export type MilestoneVarianceEdits = { milestoneVariance: MilestoneVarianceSettings }
 
 export interface ProjectControlBasis {
+  meetingBriefs?: import('./meetingBook').BriefBook
   milestoneVariance?: MilestoneVarianceSettings
   // Project Tracker annotations are independent of contract phases and raw XER values.
   trackerPlan?: import('./trackerPhase').PhasePlan
@@ -1416,7 +1417,7 @@ export function updateProjectContractDates(
 // Interactive edits commit before changing the UI. An out-of-date basis must
 // be reloaded rather than overwriting another manager's changes.
 export async function saveTrackerEdits(projectId: string,
-  edits: Pick<ProjectControlBasis, 'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'|'milestoneVariance'>,
+  edits: Pick<ProjectControlBasis, 'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'|'milestoneVariance'|'meetingBriefs'>,
   expected: ProjectControlBasis | undefined): Promise<boolean> {
   const project = _projects.find(p => p.id === projectId)
   if (!project || project.controlBasis?.updatedAt !== expected?.updatedAt) return false

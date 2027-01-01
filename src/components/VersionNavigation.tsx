@@ -80,7 +80,11 @@ export default function VersionNavigation({ children }: { children: React.ReactN
       setActiveProjectId(target.projectId)
       setActiveVersionId(target.versionId)
       setRevision(n => n + 1)
-      router.push(route)
+      // The brief is a view inside Overview. A same-project version switch
+      // keeps that view while dropping the old upload's folder parameters.
+      const brief=route==='/dashboard/overview' && route===pathname && before &&
+        typeof window!=='undefined' && new URLSearchParams(window.location.search).get('brief')==='1'
+      router.push(brief?route+'?brief=1':route)
     } catch (e) {
       if (attempt !== generation.current) return
       locked.current = false; setPhase('confirm')
