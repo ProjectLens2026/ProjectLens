@@ -50,7 +50,7 @@ assert.equal(view.lookAhead({...analysis,projectSettings:{last_recalc_date:''}})
 assert.ok(view.scheduleAnswer('progress',analysis,'selected.xer').includes('not weighted physical progress'))
 assert.ok(view.scheduleAnswer('what holds PFHO?',analysis,'selected.xer').includes('target-specific driver is not established'))
 assert.ok(view.scheduleAnswer('next week',analysis,'selected.xer').includes('2 incomplete'))
-assert.ok(view.scheduleAnswer('cost',analysis,'selected.xer').includes('require their recorded sources'))
+assert.ok(view.scheduleAnswer('cost',analysis,'selected.xer').includes('Cost & Changes'))
 
 // Resize, keyboard adjustment, persistence and pointer cleanup.
 const h=hooks(), listeners=new Map(), saved=new Map([['pl_sidebar_width','310']])
@@ -72,13 +72,15 @@ resize.start({button:0,preventDefault(){},clientX:520,pointerId:4});h.unmount();
 // Workspace tabs share one routing contract, including nested review pages.
 const browser=load('src/lib/versionBrowser.ts',{'./sourceScheduleDate':{versionDataDate:v=>v.dataDate}})
 const workspace=load('src/lib/projectWorkspace.ts',{'./versionBrowser':browser})
-assert.equal(workspace.PROJECT_TABS.map(t=>t.label).join('|'),'Dashboard|Project Tracker|Milestone Variance|QC & decisions|Project Controls|Compare & revisions')
+assert.equal(workspace.PROJECT_TABS.map(t=>t.label).join('|'),'Dashboard|Project Tracker|Milestone Variance|Filters|Schedule Check|Changes & Trends|Project Controls|Reports')
 assert.equal(workspace.workspaceTab('/dashboard/schedules'),null)
 assert.equal(workspace.isVersionsPage('/dashboard/schedules'),true)
+for(const tab of workspace.PROJECT_TABS) assert.equal(workspace.workspaceTab(tab.href),tab.label)
+assert.equal(workspace.workspaceTab('/dashboard/reports/writer'),'Reports')
 for(const tab of workspace.PROJECT_TABS) assert.equal(workspace.isVersionsPage(tab.href),false)
 for(const path of ['/dashboard/workspace','/dashboard/approval/paths','/dashboard/controls/progress','/dashboard/upload']) assert.equal(workspace.isVersionsPage(path),false)
 assert.equal(workspace.workspaceTab('/dashboard/overview'),'Dashboard')
-assert.equal(workspace.workspaceTab('/dashboard/approval/paths'),'QC & decisions')
+assert.equal(workspace.workspaceTab('/dashboard/approval/paths'),'Schedule Check')
 assert.equal(workspace.workspaceTab('/dashboard/tracker'),'Project Tracker')
 const choices={versions:[
  {id:'archived',archivedAt:'2026-10-12',dataDate:'2026-11-15'},
@@ -90,7 +92,7 @@ const choices={versions:[
 for (const id of ['archived','deleted','frag','missing',undefined])assert.equal(workspace.workspaceVersion(choices,id).id,'current')
 assert.equal(workspace.workspaceVersion(choices,'base').id,'base')
 assert.equal(workspace.workspaceVersion({versions:choices.versions.slice(0,3)}),null)
-assert.equal(workspace.workspaceTab('/dashboard/changes'),'Compare & revisions')
+assert.equal(workspace.workspaceTab('/dashboard/changes'),'Changes & Trends')
 assert.equal(workspace.workspaceTab('/dashboard/project-setup'),'Project Controls')
 
 async function main(){
@@ -98,9 +100,9 @@ async function main(){
  const state={project,version,ready:true,projects:[project]},nav={opening:false,request:(...args)=>calls.push(args)}
  const directory={rows:[{id:'p',project_code:'IAD174',name:'IAD 174 construction',address:'123 Example Street',stage:'Construction',status:'active',data_date:'2026-11-09',uploaded_at:'2026-11-10'}],total:21,page:1,size:20,loading:false}
  let portfolioVersions=[version]
- const shared={'next/navigation':{useRouter:()=>({push:x=>calls.push(x)})},'@/components/PortfolioCreateProject':stub,'@/components/PortfolioGroupEditor':stub,'@/components/PortfolioAssignments':stub,'@/components/usePortfolioGroups':{usePortfolioGroups:()=>({ready:true,loading:false,error:'',groups:[],can_manage:false,total_count:21,unassigned_count:21,reload(){}})},'@/components/PortfolioEditProject':stub,'next/link':link,'@/lib/projectStore':{ensureWorkspaceProject:async()=>({...project,versions:portfolioVersions}),setActiveProjectId:id=>calls.push(['project',id]),setActiveVersionId:id=>calls.push(['version',id])},'@/lib/controlWorkflow':{cloudId:x=>x,decisionLabel:x=>x||'Not recorded'},'@/lib/usePermissions':{usePermissions:()=>({user:{orgId:'org'},can:{}})},'@/components/useProjectDirectory':{useProjectDirectory:()=>directory},'@/components/DirectoryControls':{...stub,DirectoryPager:()=>null},'@/components/useProjectWorkspace':{useProjectWorkspace:()=>state,rememberedProjectVersion:()=>version.id},'@/lib/projectWorkspace':workspace,'@/components/VersionNavigation':{useVersionNavigation:()=>nav}}
+ const shared={'@/components/ProjectTeamModal':stub,'@/components/PortfolioOverview':stub,'@/components/PortfolioNav':{portfolioUrl:()=>'/dashboard/workspace'},'next/navigation':{useSearchParams:()=>new URLSearchParams('view=projects'),useRouter:()=>({push:x=>calls.push(x)})},'@/components/PortfolioCreateProject':stub,'@/components/PortfolioGroupEditor':stub,'@/components/PortfolioAssignments':stub,'@/components/usePortfolioGroups':{usePortfolioGroups:()=>({ready:true,loading:false,error:'',groups:[],can_manage:false,total_count:21,unassigned_count:21,reload(){}})},'@/components/PortfolioEditProject':stub,'next/link':link,'@/lib/projectStore':{ensureWorkspaceProject:async()=>({...project,versions:portfolioVersions}),setActiveProjectId:id=>calls.push(['project',id]),setActiveVersionId:id=>calls.push(['version',id])},'@/lib/controlWorkflow':{cloudId:x=>x,decisionLabel:x=>x||'Not recorded'},'@/lib/usePermissions':{usePermissions:()=>({user:{orgId:'org'},can:{}})},'@/components/useProjectDirectory':{useProjectDirectory:()=>directory},'@/components/DirectoryControls':{...stub,DirectoryPager:()=>null},'@/components/useProjectWorkspace':{useProjectWorkspace:()=>state,rememberedProjectVersion:()=>version.id},'@/lib/projectWorkspace':workspace,'@/components/VersionNavigation':{useVersionNavigation:()=>nav}}
  const cardHooks=hooks(),Portfolio=load('src/app/dashboard/workspace/page.tsx',{'react':cardHooks.api,...shared}).default
- const cards=cardHooks.render(()=>Portfolio()),cardMarkup=text(cards)
+ const cards=cardHooks.render(()=>Portfolio().props.children.type()),cardMarkup=text(cards)
  assert.ok(cardMarkup.includes('123 Example Street')&&cardMarkup.includes('Construction'))
  assert.ok(cardMarkup.includes('Result 21')&&cardMarkup.includes('2026-11-09'))
  assert.ok(cardMarkup.includes('21 matching projects'))
@@ -115,7 +117,8 @@ async function main(){
  await elements(cards,n=>n.type==='button'&&n.props.children==='Open project')[0].props.onClick()
  assert.deepEqual(calls.splice(0),[['project','p'],['version',null],'/dashboard/schedules'])
 
- const layout=fs.readFileSync(path.join(root,'src/app/dashboard/layout.tsx'),'utf8')
+ const shell=path.join(root,'src/app/dashboard/MemberShell.tsx')
+ const layout=fs.readFileSync(fs.existsSync(shell)?shell:path.join(root,'src/app/dashboard/layout.tsx'),'utf8')
  assert.doesNotMatch(layout, /<WorkspaceSidebar\b/, 'No sidebar column in the project workspace or in Versions')
  assert.match(layout, /<WorkspaceHeader\b/, 'The shared navigation and branding remain in place')
 
@@ -131,12 +134,12 @@ async function main(){
  await elements(schedules,n=>typeof n.props?.onDownload==='function')[0].props.onDownload()
  assert.equal(downloadedId,'v');assert.equal(anchor.download,'selected.xer');assert.equal(anchor.clicked,true)
 
- const dashboardHooks=hooks(),Dashboard=load('src/components/ProjectControlsDashboard.tsx',{'react':dashboardHooks.api,'next/link':link,'@/lib/projectStore':{getVisibleVersions:()=>[],loadVersionAnalysis:async()=>null},'@/lib/projectControlView':view,'@/lib/activityNetwork':dates,'@/lib/completionBoundary':{detectFinalCompletionTarget:()=>null},'@/lib/versionBrowser':browser,'@/lib/scheduleStatistics':stats,'@/lib/supabase/reviews':{loadReviewWorkspaceFromSupabase:async()=>({ok:true,data:{comments:[]}})},'@/lib/phaseMilestoneReview':{phaseReviewFindings:()=>[]},'@/lib/scheduleReviewSnapshot':{reviewFindingSourceKey:x=>x},'./ProjectControlPosition':stub,'./PhaseMilestoneReview':{default:props=>React.createElement('p',null,'phase engine '+props.storageKey)}}).default
+ const dashboardHooks=hooks(),Dashboard=load('src/components/ProjectControlsDashboard.tsx',{'react':dashboardHooks.api,'@/lib/printReport':{printReport(){}},'./ControlMilestones':{default:props=>React.createElement('p',null,props.analysis===analysis?'selected file trace':'wrong file')},'next/link':link,'@/lib/projectStore':{getVisibleVersions:()=>[],loadVersionAnalysis:async()=>null},'@/lib/projectControlView':view,'@/lib/activityNetwork':dates,'@/lib/completionBoundary':{detectFinalCompletionTarget:()=>null},'@/lib/versionBrowser':browser,'@/lib/scheduleStatistics':stats,'@/lib/supabase/reviews':{loadReviewWorkspaceFromSupabase:async()=>({ok:true,data:{comments:[]}})},'@/lib/phaseMilestoneReview':{phaseReviewFindings:()=>[]},'@/lib/scheduleReviewSnapshot':{reviewFindingSourceKey:x=>x},'./ProjectControlPosition':stub,'./PhaseMilestoneReview':{default:props=>React.createElement('p',null,'phase engine '+props.storageKey)}}).default
  let dashboard=dashboardHooks.render(()=>Dashboard({project,version}))
- assert.ok(text(dashboard).includes('Project Pulse')&&text(dashboard).includes('Phase Readiness')&&text(dashboard).includes('Weekly Control')&&text(dashboard).includes('Cost &amp; Changes'))
- elements(dashboard,n=>n.type==='button'&&n.props.children==='Phase Readiness')[0].props.onClick()
+ assert.ok(text(dashboard).includes('Project Pulse')&&text(dashboard).includes('Milestone Paths')&&text(dashboard).includes('Weekly Control')&&text(dashboard).includes('Cost &amp; Changes'))
+ elements(dashboard,n=>n.type==='button'&&n.props.children==='Milestone Paths')[0].props.onClick()
  dashboard=dashboardHooks.render(()=>Dashboard({project,version}))
- assert.ok(text(dashboard).includes('phase engine cpmr:milestone-review:v1:p:v'),'Same persisted phase/milestone scope as QC')
+ assert.ok(text(dashboard).includes('selected file trace'),'Path tracing uses the selected schedule')
  elements(dashboard,n=>n.type==='button'&&n.props.children==='Weekly Control')[0].props.onClick()
  dashboard=dashboardHooks.render(()=>Dashboard({project,version}))
  assert.ok(text(dashboard).includes('PLANNED')&&!text(dashboard).includes('FUTURE'))
@@ -171,10 +174,8 @@ async function main(){
  decisionHooks.unmount()
 
  const approval=fs.readFileSync(path.join(root,'src/app/dashboard/approval/page.tsx'),'utf8')
- assert.equal((approval.match(/<VersionDecisionPanel /g)||[]).length,1)
- assert.ok(approval.indexOf('<VersionDecisionPanel ')<approval.indexOf('Facility type *'),'Decision actions are above the review form')
- assert.ok(approval.includes('<ProjectControlBanner />'))
- assert.ok(approval.includes('PhaseMilestoneReview'),'Preserve the review engine')
+ assert.match(approval,/<ScheduleCheck\b/)
+ assert.doesNotMatch(approval,/VersionDecisionPanel|CommentRegisterPanel|ProjectControlBanner/)
  console.log('PASS: source dates and counts, bounded weekly forecast, evidence answers, full-width workspace, shared tab routes, paged project cards, guarded project/version opening, visible decision dates, original download wiring and all four project-control views.')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

@@ -100,9 +100,9 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
        {PROJECT_TABS.map(t=><Link key={t.href} href={t.href} aria-current={tab===t.label?'page':undefined}>{t.label}</Link>)}
      </nav>
      {tab==='Project Controls'&&<nav aria-label="Project control tools" className="flex flex-wrap gap-4 px-5 py-2 border-t text-xs">
-       {[['Project Pulse','/dashboard'],['Detailed analysis','/dashboard/lens'],['Period progress','/dashboard/controls/progress'],['Control tools','/dashboard/controls'],['Reports','/dashboard/reports'],['Project setup','/dashboard/project-setup']].map(([label,href])=><Link href={href} key={href} className="text-blue-700">{label}</Link>)}
+       {[['Project Pulse','/dashboard'],['Detailed analysis','/dashboard/lens'],['Period progress','/dashboard/controls/progress'],['Control tools','/dashboard/controls'],['Project setup','/dashboard/project-setup']].map(([label,href])=><Link href={href} key={href} className="text-blue-700">{label}</Link>)}
      </nav>}
    </>}
-   {tab&&!dashboard&&path!=='/dashboard/tracker'&&path!=='/dashboard/milestone-variance'&&<ProjectControlBanner compact />}
+   {tab==='Project Controls'&&!dashboard&&path!=='/dashboard/tracker'&&path!=='/dashboard/milestone-variance'&&<ProjectControlBanner compact />}
  </header>
 }

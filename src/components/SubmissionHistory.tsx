@@ -143,7 +143,7 @@ export default function SubmissionHistory({project,version,load,keep,onClose}:Pr
     </>}
     <div className="flex flex-wrap gap-5">
       <Link href="/dashboard/changes" onClick={onClose}>Compare &amp; revisions →</Link>
-      <Link href="/dashboard/approval" onClick={onClose}>QC &amp; decisions →</Link>
+      <Link href="/dashboard/approval" onClick={onClose}>Schedule Check →</Link>
     </div>
   </dialog>
 }

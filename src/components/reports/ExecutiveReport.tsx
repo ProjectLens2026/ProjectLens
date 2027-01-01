@@ -67,9 +67,9 @@ export interface ExecutiveReportProps {
   healthNarrative?: string         // optional 1-2 sentence narrative
 
   // 2. Key metrics
-  daysBehind: number               // can be negative (ahead) or positive (behind)
+  daysBehind: number | null               // can be negative (ahead) or positive (behind)
   workCompletePct: number          // 0..100
-  criticalFloatDays: number        // days of float on driving path
+  criticalFloatDays: number | null        // days of float on driving path
   longLeadAtRisk: number           // count
 
   // 3. Key dates (all formatted as ISO strings or undefined)
@@ -180,9 +180,9 @@ export default function ExecutiveReport(props: ExecutiveReportProps) {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6 print:break-inside-avoid">
           <KPI
             label="Days Behind Contract"
-            value={daysBehind > 0 ? `+${daysBehind}` : `${daysBehind}`}
-            tone={daysBehind > 0 ? 'red' : 'green'}
-            caption={daysBehind > 0 ? 'past revised end' : 'on or ahead of plan'}
+            value={daysBehind === null ? '—' : daysBehind > 0 ? `+${daysBehind}` : `${daysBehind}`}
+            tone={daysBehind === null ? 'slate' : daysBehind > 0 ? 'red' : 'green'}
+            caption={daysBehind === null ? 'Comparison unavailable' : daysBehind > 0 ? 'past authorized end' : 'on or ahead of plan'}
           />
           <KPI
             label="Work Complete"
@@ -195,10 +195,10 @@ export default function ExecutiveReport(props: ExecutiveReportProps) {
             }
           />
           <KPI
-            label="Critical Float"
-            value={`${criticalFloatDays}d`}
-            tone={criticalFloatDays <= 14 ? 'red' : criticalFloatDays <= 30 ? 'amber' : 'green'}
-            caption="on driving path"
+            label="Minimum critical float"
+            value={criticalFloatDays === null ? '—' : `${criticalFloatDays}d`}
+            tone={criticalFloatDays === null ? 'slate' : criticalFloatDays <= 14 ? 'red' : criticalFloatDays <= 30 ? 'amber' : 'green'}
+            caption="eight-hour days"
           />
           <KPI
             label="Long Lead at Risk"
@@ -215,13 +215,13 @@ export default function ExecutiveReport(props: ExecutiveReportProps) {
           <DateBox label="Original Comp." value={fmtShortDate(originalCompletion)} />
           <DateBox label="Revised Comp." value={fmtShortDate(revisedCompletion)} tone={revisedCompletion && originalCompletion && revisedCompletion !== originalCompletion ? 'amber' : undefined} />
           <DateBox label="Data Date" value={fmtShortDate(dataDate)} />
-          <DateBox label="Projected End" value={fmtShortDate(projectedEnd)} tone={daysBehind > 0 ? 'red' : undefined} />
+          <DateBox label="Projected End" value={fmtShortDate(projectedEnd)} tone={daysBehind !== null && daysBehind > 0 ? 'red' : undefined} />
         </div>
 
         </>}
 
         {props.currentSummary && <div className="grid grid-cols-2 gap-2 mb-6 print:break-inside-avoid">
-          <KPI label="Critical Float" value={`${criticalFloatDays}d`} tone={criticalFloatDays <= 14 ? 'red' : criticalFloatDays <= 30 ? 'amber' : 'green'} caption="schedule float indicator" />
+          <KPI label="Minimum critical float" value={criticalFloatDays === null ? '—' : `${criticalFloatDays}d`} tone={criticalFloatDays === null ? 'slate' : criticalFloatDays <= 14 ? 'red' : criticalFloatDays <= 30 ? 'amber' : 'green'} caption="eight-hour days" />
           <KPI label="Long Lead at Risk" value={String(longLeadAtRisk)} tone={longLeadAtRisk > 0 ? 'amber' : 'green'} caption="incomplete items with ≤14d float" />
         </div>}
 

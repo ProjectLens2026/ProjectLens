@@ -1,3 +1,4 @@
+import { denyNonMember } from '@/lib/starterServer'
 import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { HELP_SYSTEM_PROMPT, findHelpAnswer } from '@/lib/helpKnowledge'
@@ -6,6 +7,8 @@ export const runtime = 'nodejs'
 export const maxDuration = 60
 
 export async function POST(req: NextRequest) {
+  const denied = await denyNonMember()
+  if (denied) return denied
   try {
     const { messages, currentPage } = await req.json()
 

@@ -1,7 +1,7 @@
 // =============================================================================
 // src/lib/reports.ts
 // =============================================================================
-// Reporting helpers for ControlLens. Mirrors EstimateLens conventions so the
+// Reporting helpers for CPMreview. Mirrors EstimateLens conventions so the
 // two products share a visual + naming language.
 //
 // External report number format: SR-{PROJECT_CODE}-{KIND}-{YYYYMMDD}
@@ -9,7 +9,7 @@
 // =============================================================================
 
 /**
- * The set of report kinds in the ControlLens library.
+ * The set of report kinds in the CPMreview library.
  * Keep this in sync with the cards in src/app/dashboard/reports/page.tsx
  */
 export type ReportKind =
@@ -22,7 +22,7 @@ export type ReportKind =
   | 'LEAD'    // Long-Lead & Procurement
   | 'EVM'     // Earned Value
   | 'SUB'     // Submittals
-  | 'APP'     // Approval Readiness
+  | 'APP'     // Schedule Recommendations
   | 'CP'      // Critical Path
   | 'LP'      // Longest Path
   | 'NCP'     // Near-Critical / Multiple Float Paths
@@ -70,7 +70,7 @@ export const REPORT_TITLES: Record<ReportKind, string> = {
   LEAD:  'Long-Lead & Procurement',
   EVM:   'Earned Value Report',
   SUB:   'Submittals Report',
-  APP:   'Approval Readiness Report',
+  APP:   'Schedule Recommendations Report',
   CP:    'Critical Path Report',
   LP:    'Longest Path Report',
   NCP:   'Near-Critical / Multiple Float Paths Report',
@@ -83,7 +83,7 @@ export const REPORT_TITLES: Record<ReportKind, string> = {
  * Short tagline shown in the cover sheet — mirrors EstimateLens convention
  * of having a one-line product positioning under the wordmark.
  */
-export const REPORT_TAGLINE = 'SCHEDULE CONTROL REVIEW'
+export const REPORT_TAGLINE = 'PROJECT CONTROLS'
 
 /**
  * Format a user-facing report date as MM/DD/YYYY.

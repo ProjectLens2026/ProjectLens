@@ -8,6 +8,7 @@
 // =============================================================================
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
+import { flushSync } from 'react-dom'
 import { getActiveProject, getActiveVersion, loadVersionAnalysis, subscribeToProjects } from '@/lib/projectStore'
 import { activityToGanttRange, type FloatPath } from '@/lib/multipleFloatPaths'
 import { hoursToDays, type Task } from '@/lib/xerParser'
@@ -24,6 +25,7 @@ export default function ControlLensAnalysisPage() {
   const [analysis, setAnalysis] = useState<any>(null)
   const [project, setProject] = useState<any>(null)
   const [version, setVersion] = useState<any>(null)
+  const [printing, setPrinting] = useState(false)
   const [activeTab, setActiveTab] = useState('trace')
   const [scheduleFilter, setScheduleFilter] = useState<
     'paths' | 'cl-summary' | 'cl-critical' | 'cl-longest' | 'critical' | 'lookahead' | 'not-started' | 'finished'
@@ -159,7 +161,7 @@ export default function ControlLensAnalysisPage() {
       <div className="flex flex-col h-full">
         <div className="bg-white border-b border-slate-200 px-6 h-14 flex items-center gap-4 flex-shrink-0">
           <Link href="/dashboard/approval" className="text-xs font-bold text-blue-600 hover:text-blue-800 whitespace-nowrap">
-            ← Back to Review Schedule
+            ← Schedule Check
           </Link>
           <div className="h-6 border-l border-slate-200" />
           <div>
@@ -187,7 +189,7 @@ export default function ControlLensAnalysisPage() {
 
   const a = analysis
   const approval = reviewSnapshot?.approval
-  const decisionTone = readinessTone(approval?.readinessStatus)
+
   const sequenceConflictCount = (a.outOfSequence || []).reduce((sum: number, item: any) => sum + Math.max(1, item.violations?.length || 0), 0)
   const filteredLogicGaps = logicGapReview.rows.filter((row: any) => {
     if (logicGapFilter === 'both') return row.missingPred && row.missingSucc
@@ -198,12 +200,34 @@ export default function ControlLensAnalysisPage() {
   const longLeadRows = a.longLeadItems || []
   const longLeadAtRisk = longLeadRows.filter((item: any) => item.status_code !== 'TK_Complete' && item.floatDays <= 14)
   const fieldIssueCount = fieldStatusRows.filter((row: any) => row.issues.length > 0).length
+  const preview = (rows: any[], limit: number) => printing ? rows : rows.slice(0, limit)
+  const reportLabel = activeTab === 'schedule-filter' ? {
+    paths: 'Phase and finish milestone paths', critical: 'Critical activities', lookahead: 'Two-week lookahead',
+    'not-started': 'Activities not started', finished: 'Finished activities', 'cl-summary': 'Schedule summary',
+    'cl-critical': 'Critical path', 'cl-longest': 'Longest path',
+  }[scheduleFilter] : activeTab === 'noties' ? {
+    all: 'All open ends', pred: 'Missing predecessor', succ: 'Missing successor', both: 'Fully unlinked',
+  }[logicGapFilter] : activeTab === 'field' ? 'Field status' : activeTab === 'longlead' ? 'Long-lead items'
+    : activeTab === 'logic' ? 'Sequence problems' : 'Logic trace'
+  function printFull() {
+    // The isolated print helper takes a synchronous snapshot. Restore the preview before the next paint.
+    try {
+      flushSync(() => setPrinting(true))
+      printReport('full-cpm-print-area', {
+        title: [project.name, version?.versionLabel || version?.fileName, reportLabel].filter(Boolean).join(' - '),
+        footerLabel: 'CPMreview',
+      })
+    } finally {
+      flushSync(() => setPrinting(false))
+    }
+  }
+
 
   return (
     <div className="flex flex-col h-full">
       <div className="bg-white border-b border-slate-200 px-6 h-14 flex items-center gap-4 flex-shrink-0 no-print">
         <Link href="/dashboard/approval" className="text-xs font-bold text-blue-600 hover:text-blue-800 whitespace-nowrap">
-          ← Back to Review Schedule
+          ← Schedule Check
         </Link>
         <div className="h-6 border-l border-slate-200" />
         <div>
@@ -215,10 +239,7 @@ export default function ControlLensAnalysisPage() {
             Overview
           </Link>
           <button
-            onClick={() => printReport('full-cpm-print-area', {
-              title: `${project.name} — Full CPM Analysis`,
-              footerLabel: project.projectId || '',
-            })}
+            onClick={printFull}
             className="text-xs border border-slate-200 text-slate-700 px-3 py-1.5 rounded-lg hover:border-slate-400 font-semibold flex items-center gap-1.5"
           >
             🖨 Print / Save PDF
@@ -229,6 +250,17 @@ export default function ControlLensAnalysisPage() {
         </div>
       </div>
       <div id="full-cpm-print-area" className="flex-1 overflow-y-auto p-5 space-y-3">
+        {printing && <header>
+          <style>{`
+            #__print_root #full-cpm-print-area {display:block!important;padding:0!important}
+            #__print_root #full-cpm-print-area .border {break-inside:auto!important;page-break-inside:auto!important}
+            #__print_root #full-cpm-print-area .grid-cols-12, #__print_root #full-cpm-print-area .flex.border-b {break-inside:avoid}
+            #__print_root #full-cpm-print-area .grid-cols-12>* {min-width:0}
+            #__print_root #full-cpm-print-area button {display:none!important}
+          `}</style>
+          <h1 className="font-bold text-lg">{reportLabel}</h1>
+          <p className="text-xs">{[version?.versionLabel, version?.fileName].filter(Boolean).join(' · ')}</p>
+        </header>}
         {/* Header */}
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="flex items-center justify-between">
@@ -241,28 +273,6 @@ export default function ControlLensAnalysisPage() {
               <div className="text-xs text-slate-500">Authorized contract completion</div>
               <div className="text-sm font-bold text-red-600">{fmtDate(a.contractEnd) || 'N/A'} <span className="text-xs font-normal text-slate-500">· Projected {fmtDate(a.projectedEnd) || 'N/A'}</span></div>
             </div>
-          </div>
-        </div>
-
-        {/* Canonical approval decision — shared with Review Schedule */}
-        <div className={`${decisionTone.bg} ${decisionTone.border} border rounded-xl p-4 flex items-center gap-4`}>
-          <div className="text-3xl">{decisionTone.icon}</div>
-          <div className="flex-1">
-            <div className={`font-bold text-sm ${decisionTone.text}`}>
-              {approval?.readinessLabel || approval?.recommendation || 'REVIEW DECISION UNAVAILABLE'}
-            </div>
-            <div className="text-xs mt-1 opacity-80">
-              {approval?.readinessReason || 'The canonical approval review could not be calculated for this version.'}
-            </div>
-            {approval && <div className="text-[11px] mt-1.5 font-semibold opacity-80">
-              Critical Gates: {approval.criticalGates.passed ? 'PASS' : 'FAIL'} · Critical {approval.counts.critical} · Major {approval.counts.major} · Out-of-sequence {a.outOfSequence?.length || 0}
-            </div>
-            }
-          </div>
-          <div className="text-center flex-shrink-0">
-            <div className={`text-3xl font-extrabold ${decisionTone.text}`}>{approval?.totalScore ?? '—'}</div>
-            <div className="text-[10px] opacity-70">Readiness Score / 100</div>
-            {approval && <div className={`text-xs font-extrabold mt-0.5 ${decisionTone.text}`}>{approval.grade}</div>}
           </div>
         </div>
 
@@ -293,11 +303,11 @@ export default function ControlLensAnalysisPage() {
           </div>
 
           <div className="p-5">
-            {activeTab === 'trace' && <TraceLogicPanel analysis={analysis} />}
+            {activeTab === 'trace' && <TraceLogicPanel analysis={analysis} printing={printing} />}
 
             {activeTab === 'schedule-filter' && (
               <div className="tab-pane">
-                <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-6">
+                <div className="no-print flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-6">
                   <div>
                     <h3 className="text-lg font-extrabold text-slate-900">Schedule Analysis</h3>
                     <p className="text-xs text-slate-500 mt-1">Inspect submitted activities and relationships. Select any activity or milestone to trace its network.</p>
@@ -315,7 +325,7 @@ export default function ControlLensAnalysisPage() {
                   </div>
                 </div>
 
-                {scheduleFilter === 'paths' && <TraceLogicPanel key="milestone-paths" analysis={analysis} milestoneMode />}
+                {scheduleFilter === 'paths' && <TraceLogicPanel key="milestone-paths" analysis={analysis} milestoneMode printing={printing} />}
                 {/* P6 CRITICAL ACTIVITIES — submitted schedule truth only */}
                 {scheduleFilter === 'critical' && (
                   <div>
@@ -513,7 +523,7 @@ export default function ControlLensAnalysisPage() {
                         <div className="grid grid-cols-12 gap-2 text-[10px] font-bold text-slate-500 uppercase border-b border-slate-200 pb-2">
                           <div className="col-span-1">Code</div><div className="col-span-5">Activity</div><div className="col-span-2 text-right">Start</div><div className="col-span-2 text-right">Finish</div><div className="col-span-1 text-right">% Done</div><div className="col-span-1 text-right">Float</div>
                         </div>
-                        {a.twoWeekLookahead.slice(0, 30).map((t: any, i: number) => {
+                        {preview(a.twoWeekLookahead, 30).map((t: any, i: number) => {
                           const fl = Math.round(parseFloat(t.total_float_hr_cnt || '0') / 8)
                           const pct = parseFloat(t.phys_complete_pct || '0')
                           return (
@@ -545,7 +555,7 @@ export default function ControlLensAnalysisPage() {
                         <div className="grid grid-cols-12 gap-2 text-[10px] font-bold text-slate-500 uppercase border-b border-slate-200 pb-2">
                           <div className="col-span-1">Code</div><div className="col-span-5">Activity</div><div className="col-span-2 text-right">Planned Start</div><div className="col-span-2 text-right">Planned Finish</div><div className="col-span-1 text-right">Duration</div><div className="col-span-1 text-right">Float</div>
                         </div>
-                        {a.notStartedActivities.slice(0, 100).map((t: any, i: number) => {
+                        {preview(a.notStartedActivities, 100).map((t: any, i: number) => {
                           const fl = Math.round(parseFloat(t.total_float_hr_cnt || '0') / 8)
                           const dur = Math.round(parseFloat(t.target_drtn_hr_cnt || t.remain_drtn_hr_cnt || '0') / 8)
                           return (
@@ -577,7 +587,7 @@ export default function ControlLensAnalysisPage() {
                         <div className="grid grid-cols-12 gap-2 text-[10px] font-bold text-slate-500 uppercase border-b border-slate-200 pb-2">
                           <div className="col-span-1">Code</div><div className="col-span-5">Activity</div><div className="col-span-2 text-right">Actual Start</div><div className="col-span-2 text-right">Actual Finish</div><div className="col-span-1 text-right">Duration</div><div className="col-span-1 text-right">Variance</div>
                         </div>
-                        {a.finishedActivities.slice(0, 100).map((t: any, i: number) => {
+                        {preview(a.finishedActivities, 100).map((t: any, i: number) => {
                           let variance: number | null = null
                           const actEnd = t.act_end_date
                           const plannedEnd = t.target_end_date || t.early_end_date
@@ -620,7 +630,7 @@ export default function ControlLensAnalysisPage() {
             {activeTab === 'logic' && (
               <div>
                 <h3 className="text-sm font-bold">Sequence problems</h3>
-                <p className="text-xs text-slate-500 mt-1 mb-4">Actual progress that conflicts with predecessor logic, plus open-ended network conditions. Counts are conditions to review—not one formal comment per activity.</p>
+                <p className="text-xs text-slate-500 mt-1 mb-4">Actual progress that conflicts with predecessor logic, plus open-ended network conditions. Counts reflect each condition found per activity.</p>
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 mb-4">
                   <MetricCard label="Out-of-sequence activities" value={a.outOfSequence?.length || 0} tone="red" />
                   <MetricCard label="Relationship conflicts" value={sequenceConflictCount} tone="red" />
@@ -635,7 +645,7 @@ export default function ControlLensAnalysisPage() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {(a.outOfSequence || []).slice(0, 50).map((o: any, i: number) => {
+                    {preview((a.outOfSequence || []), 50).map((o: any, i: number) => {
                       const violations = o.violations || []
                       const worst = violations.reduce((max: number, item: any) => Math.max(max, Math.abs(Number(item.varianceDays || 0))), 0)
                       return <details key={o.task?.task_id || i} className="group border border-slate-200 rounded-lg bg-white">
@@ -662,7 +672,7 @@ export default function ControlLensAnalysisPage() {
               <div>
                 <h3 className="text-sm font-bold">Open-ended network logic</h3>
                 <p className="text-xs text-slate-500 mt-1 mb-4">Incomplete or open-ended logic is separated by type. Recognized project-start and project-finish milestones are excluded instead of being reported as errors.</p>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
+                <div className="no-print grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
                   <FilterMetric label="All open ends" value={logicGapReview.rows.length} active={logicGapFilter === 'all'} onClick={() => setLogicGapFilter('all')} />
                   <FilterMetric label="Missing predecessor" value={logicGapReview.missingPred} active={logicGapFilter === 'pred'} onClick={() => setLogicGapFilter('pred')} />
                   <FilterMetric label="Missing successor" value={logicGapReview.missingSucc} active={logicGapFilter === 'succ'} onClick={() => setLogicGapFilter('succ')} />
@@ -670,7 +680,7 @@ export default function ControlLensAnalysisPage() {
                 </div>
                 {logicGapReview.allowedCount > 0 && <div className="bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-[11px] text-green-800 mb-3">{logicGapReview.allowedCount} recognized project-start/project-finish endpoint{logicGapReview.allowedCount === 1 ? '' : 's'} excluded from the concern count.</div>}
                 <div className="space-y-2">
-                  {filteredLogicGaps.slice(0, 100).map((row: any, i: number) => (
+                  {preview(filteredLogicGaps, 100).map((row: any, i: number) => (
                     <div key={row.task?.task_id || i} className="flex items-center gap-3 py-2.5 border-b border-slate-100 text-xs">
                       <div className="font-mono font-semibold w-32 flex-shrink-0">{row.task.task_code}</div>
                       <div className="flex-1 text-slate-700">{row.task.task_name}</div>
@@ -697,7 +707,7 @@ export default function ControlLensAnalysisPage() {
                 </div>
                 <div className="grid grid-cols-12 gap-2 pb-2 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500"><div className="col-span-2">Activity ID</div><div className="col-span-5">Activity name</div><div className="col-span-1 text-right">Original</div><div className="col-span-1 text-right">Remaining</div><div className="col-span-1 text-right">Float</div><div className="col-span-2 text-right">Schedule status</div></div>
                 <div className="space-y-2">
-                  {longLeadRows.slice(0, 100).map((ll: any, i: number) => (
+                  {preview(longLeadRows, 100).map((ll: any, i: number) => (
                     <div key={i} className="grid grid-cols-12 gap-2 py-2 border-b border-slate-100 text-xs">
                       <div className="col-span-2 font-mono font-semibold">{ll.task_code}</div>
                       <div className="col-span-5 text-slate-700">{ll.task_name}</div>
@@ -724,7 +734,7 @@ export default function ControlLensAnalysisPage() {
                 </div>
                 <div className="grid grid-cols-12 gap-2 pb-2 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500"><div className="col-span-2">Activity ID</div><div className="col-span-3">Activity name</div><div className="col-span-1">Actual start</div><div className="col-span-1 text-right">Physical</div><div className="col-span-1 text-right">Remaining</div><div className="col-span-1 text-right">Float</div><div className="col-span-3">Verification</div></div>
                 <div className="space-y-2">
-                  {fieldStatusRows.slice(0, 100).map((row: any, i: number) => {
+                  {preview(fieldStatusRows, 100).map((row: any, i: number) => {
                     const t = row.task
                     return (
                       <div key={i} className="grid grid-cols-12 gap-2 py-2 border-b border-slate-100 text-xs items-center">

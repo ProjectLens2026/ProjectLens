@@ -1,5 +1,17 @@
-// Reopen self-service only after the company pilot and billing review.
-// These switches do not change Supabase Auth policy or existing subscriptions.
-export const SELF_SERVICE_SIGNUP_ENABLED = false
+// Paid plans are provisioned directly by the team. No automatic trial or checkout.
 export const SELF_SERVICE_CHECKOUT_ENABLED = false
-export const PILOT_CONTACT_HREF = 'mailto:sales@control-lens.com?subject=CPMreview%20company%20pilot&body=Company%3A%20%0ARole%3A%20%0ANumber%20of%20projects%3A%20%0ASchedule%20format%20(P6%20XER%20or%20Microsoft%20Project%20XML)%3A%20%0AWhat%20would%20you%20like%20to%20evaluate%3F%20'
+export const SALES_EMAIL = 'sales@cpmreview.com'
+export const SUPPORT_EMAIL = 'support@cpmreview.com'
+function inquire(subject: string, lines: string[]) {
+  return 'mailto:' + SALES_EMAIL + '?subject=' + encodeURIComponent('CPMreview · ' + subject)
+    + '&body=' + encodeURIComponent(lines.join('\r\n'))
+}
+export const PRO_HREF = inquire('Pro access', [
+  'Hello CPMreview,', '', 'I would like to discuss Pro access for one project.', '', 'Name and company', 'Schedule format', 'Team size',
+])
+export const COMPANY_HREF = inquire('Company access', [
+  'Hello CPMreview,', '', 'Please contact me about a company workspace.', '', 'Company', 'Number of projects', 'Number of users',
+])
+export const FREE_HREF = inquire('Free project', [
+  'Hello CPMreview,', '', 'Please let me know when I can start my free project.',
+])

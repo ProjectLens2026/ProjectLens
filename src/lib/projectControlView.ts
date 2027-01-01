@@ -48,7 +48,7 @@ export function scheduleAnswer(question: string, analysis: any, file: string) {
         return prefix + (candidates.length
             ? `P6 flags ${candidates.length} incomplete activities on its project longest path, including ${candidates.slice(0, 4).map(t => t.task_code).join(', ')}. `
             : 'No current project longest-path flags are available. ')
-            + 'A target-specific driver is not established by these flags alone. Select the turnover in Phase Readiness and inspect its backward relationships and open technical items.';
+            + 'A target-specific driver is not established by these flags alone. Select the turnover in Milestone Paths and inspect its backward relationships and open activities.';
     }
-    return prefix + 'I can answer progress, next-week work and path-evidence questions from the loaded XER. Approval decisions and costs require their recorded sources.';
+    return prefix + 'I can answer progress, next-week work and path-evidence questions from the loaded XER. Use Cost & Changes to check cost records.';
 }

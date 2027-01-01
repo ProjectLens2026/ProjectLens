@@ -72,7 +72,7 @@ export default function LongLeadReport(p: LongLeadReportProps) {
         </span>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6" style={{breakInside:'auto',overflowWrap:'anywhere'}}>
         <ReportHeader
           title="Long-Lead & Procurement Report"
           reportNo={p.reportNo}
@@ -163,7 +163,7 @@ export default function LongLeadReport(p: LongLeadReportProps) {
           </>
         )}
 
-        {/* ──── Safe items (compact) ──────────────────────────────────── */}
+        {/* ──── Safe items ──────────────────────────────────── */}
         {safe.length > 0 && (
           <>
             <SectionBar tag="SAFE" title="Safe · Healthy Float" rightMeta={`${safe.length}`} />
@@ -171,12 +171,7 @@ export default function LongLeadReport(p: LongLeadReportProps) {
               {`>`} 14 days of float remaining. Routine monthly vendor follow-up. Re-evaluate
               if float erodes below 14 days at the next update.
             </Note>
-            <LongLeadTable rows={safe.slice(0, 15)} />
-            {safe.length > 15 && (
-              <div className="text-[9px] text-slate-400 italic mb-3">
-                Showing first 15 of {safe.length} safe items.
-              </div>
-            )}
+            <LongLeadTable rows={safe} />
           </>
         )}
 
@@ -184,12 +179,7 @@ export default function LongLeadReport(p: LongLeadReportProps) {
         {completed.length > 0 && (
           <>
             <SectionBar tag="DLVR" title="Delivered · Closed Items" rightMeta={`${completed.length}`} />
-            <LongLeadTable rows={completed.slice(0, 10)} showStatus />
-            {completed.length > 10 && (
-              <div className="text-[9px] text-slate-400 italic mb-3">
-                Showing first 10 of {completed.length} delivered items.
-              </div>
-            )}
+            <LongLeadTable rows={completed} showStatus />
           </>
         )}
 
@@ -341,7 +331,7 @@ function LongLeadTable({ rows, showStatus = false }: { rows: any[]; showStatus?:
           return (
             <tr key={i} className="border-b border-slate-100 print:break-inside-avoid">
               <td className="py-1.5 px-2 font-mono font-bold" style={{ color: COLORS.ink }}>{it.task_code || '—'}</td>
-              <td className="py-1.5 px-2 text-slate-700">{trunc(it.task_name, 50)}</td>
+              <td className="py-1.5 px-2 text-slate-700">{it.task_name || '—'}</td>
               <td className="py-1.5 px-2 font-mono text-slate-600">{it.durationDays}d</td>
               <td className="py-1.5 px-2 font-mono text-slate-600">{it.remainingDays}d</td>
               <td className="py-1.5 px-2 text-right font-mono font-bold" style={{ color: floatColor }}>{it.floatDays}d</td>
@@ -355,10 +345,6 @@ function LongLeadTable({ rows, showStatus = false }: { rows: any[]; showStatus?:
   )
 }
 
-function trunc(s: string | undefined, max: number): string {
-  if (!s) return '—'
-  return s.length > max ? s.slice(0, max - 1) + '…' : s
-}
 function shortDate(d?: string): string {
   if (!d) return '—'
   try {

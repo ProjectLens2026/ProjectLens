@@ -36,7 +36,7 @@ export async function POST() {
     }
 
     if (!SELF_SERVICE_CHECKOUT_ENABLED) {
-      return NextResponse.json({ error: 'Self-service subscriptions are paused during the company pilot. Contact sales@control-lens.com for onboarding.', code: 'SELF_SERVICE_PAUSED' }, { status: 403 })
+      return NextResponse.json({ error: 'Please contact sales@cpmreview.com to discuss access.', code: 'SELF_SERVICE_PAUSED' }, { status: 403 })
     }
 
     // 2) Find the user's primary org (the one they own — admin/owner role)

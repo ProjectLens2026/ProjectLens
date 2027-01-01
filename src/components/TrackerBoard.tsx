@@ -1,5 +1,7 @@
 'use client'
 
+import {printSelection} from '../lib/schedulePrint'
+
 import { useMemo, useState } from 'react'
 import type { Project, ScheduleVersion } from '@/lib/projectStore'
 import { displayDate as date, startDay, finishDay, groupRows, metrics, type Tracker, type TrackerRow } from '@/lib/projectTracker'
@@ -132,6 +134,23 @@ export default function TrackerBoard({actor,actionsView,viewActions,tree,tracker
   const milestonesOnly=filtered.length>0&&filtered.every(r=>r.milestone)
   const showBlocked=groupSummary.some(group=>group.blocks>0)
   const unmatched=Object.entries(project.controlBasis?.trackerActions||{}).filter(([key])=>!rows.some(r=>r.unique&&r.code===key))
+  function printRows(){
+    setExportError('')
+    const actions=flag.includes('action')||flag==='Blocked'
+    const compareName=reference==='bl'?'Baseline':'Previous'
+    const criteria=[phase||'All groups',status,flag,search,hasRef&&change,selected?.path.join(' › '),selected&&direct&&'Direct activities only'].filter(Boolean).join(' · ')
+    printSelection({
+      title:'Project Tracker',
+      meta:[...notes,criteria,describeDates(dates,tracker.dd),hasRef?compareName+' comparison · Negative changes mean later dates':''],
+      columns:['Start','Finish','Status','Float (wd)','Group','Links in / out','WBS','Review flags',
+        ...(hasRef?[compareName+' start',compareName+' finish','Start Δ (cd)','Finish Δ (cd)','WBS change']:[]),
+        ...(actions?['Owner','Action due','Next action']:[]),...(milestonesOnly?['Target','vs target (cd)']:[])],
+      rows:filtered.map(r=>({item:[r.t.task_code,r.t.task_name,r.area,r.action?.state].filter(Boolean).join(' · '),
+        values:[date(r.start),date(r.finish),r.status,r.tf,r.phase,r.preds.length+' / '+r.succs.length,r.wbs,r.flags.join(' · '),
+          ...(hasRef?[date(r[reference].start),date(r[reference].finish),r[reference].deltaStart,r[reference].deltaFinish,r[reference].wbsChange]:[]),
+          ...(actions?[r.action?.owner,date(r.action?.due),r.action?.note]:[]),...(milestonesOnly?[date(r.target),r.deltaTarget]:[])]}))
+    },setExportError)
+  }
   function exportRows(){
     setExportError('')
     try {
@@ -232,6 +251,7 @@ export default function TrackerBoard({actor,actionsView,viewActions,tree,tracker
         <div><strong>{fmt(filtered.length)} {filtered.length===1?'activity':'activities'}</strong><span> · {phase||'All groups'}{flag&&' · '+flag}</span></div>
         <div className="pt-pager"><button disabled={pageNum===0} aria-label="Previous page" onClick={()=>setPage(pageNum-1)}>‹</button>{pageNum+1} / {maxPage+1}
         <button disabled={pageNum===maxPage} aria-label="Next page" onClick={()=>setPage(pageNum+1)}>›</button></div>
+        <button type="button" className="pt-button" onClick={printRows} disabled={!filtered.length||busy} title="Print all filtered activities across all pages">Print / PDF</button>
         <button className="pt-button pt-solid" onClick={exportRows} disabled={!filtered.length||busy}>Export Excel ↓</button>
       </div>
       {exportError&&<div className="pt-warning" role="alert">{exportError}</div>}

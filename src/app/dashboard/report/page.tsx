@@ -16,18 +16,16 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
   getActiveProject, getActiveVersion, subscribeToProjects,
-  addCalendarDays,
   Project, ScheduleVersion,
 } from '@/lib/projectStore'
 import { evmCumulative, fmtDollars, fmtRatio as fmtEvmRatio } from '@/lib/evm'
-import { analyzeMultipleFloatPaths } from '@/lib/multipleFloatPaths'
 import { createClient } from '@/lib/supabase/client'
 import { reportNumber, fmtShortDate } from '@/lib/reports'
 import ReportHeader from '@/components/ReportHeader'
 import PrintButton from '@/components/PrintButton'
 import WordButton from '@/components/WordButton'
 import { analysisWithProjectBasis } from '@/lib/projectReviewBasis'
-import { calendarDayDifference, formatCalendarDate } from '@/lib/calendarDate'
+import { formatCalendarDate } from '@/lib/calendarDate'
 
 const COLORS = {
   ink: '#13202e',
@@ -108,21 +106,11 @@ export default function ReportPage() {
 function ReportContent({ project, version, orgName }: { project: Project; version: ScheduleVersion; orgName: string }) {
   const a: any = analysisWithProjectBasis(version.analysis || {}, project)
 
-  // ── Manual dates flow (same as Executive Dashboard) ─────────────────────
-  const manualNtp = undefined
-  const manualOriginal = undefined
-  const manualSubst = undefined
-  const timeExt = 0
-  const manualRevised = undefined
-  const manualDataDate = undefined
-  const revisedComp = manualRevised || (manualOriginal ? addCalendarDays(manualOriginal, timeExt) : undefined)
-
+  const basis = a.reviewBasis?.contractDates
+  const revisedComp = a.contractEnd
   const dataDate = versionDataDate(version)
-  const ntp = a.projectStartDate
-  const contractEnd = manualOriginal || a.contractEnd
-  const projectedEnd = a.projectedEnd
-  const substantialXER = a.substantialCompletionDate
-  const finalCompletion = a.finalCompletionDate || projectedEnd
+  const projectedEnd = a.finalCompletionDate || a.finalCompletionForecast
+  const daysBehind: number | null = a.contractDelayAvailable === true && Number.isFinite(a.delayDays) ? a.delayDays : null
 
   // ── KPIs ────────────────────────────────────────────────────────────────
   const totalActivities = num(a.totalActivities, 0)
@@ -133,32 +121,37 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
   const condition = a.condition || deriveCondition(healthScore)
   const negativeFloat = num(a.negativeFloat, 0)
 
-  let daysBehind = 0
-  if (revisedComp && projectedEnd) {
-    const difference = calendarDayDifference(revisedComp, projectedEnd)
-    if (difference !== null) daysBehind = difference
-  }
-
   const workComplete = num(a.workCompletePct, 0)
   const constructionCount = num(a.constructionActivityCount, 0)
 
   // ── Section data ────────────────────────────────────────────────────────
-  const criticalDrivers = arr(a.criticalDrivers).slice(0, 50)
-  const outOfSequence = arr(a.outOfSequence).slice(0, 50)
+  const criticalDrivers = arr(a.criticalDrivers)
+  const outOfSequence = arr(a.outOfSequence)
   const longLeadItems = arr(a.longLeadItems)
   const submittals = arr(a.submittals)
-  const milestones = arr(a.milestones)
-  const twoWeek = arr(a.twoWeekLookahead).slice(0, 50)
-  const notStartedList = arr(a.notStartedActivities).slice(0, 100)
-  const finishedList = arr(a.finishedActivities).slice(0, 100)
+  // The dashboard's milestones array is a ten-row preview. Use the full task evidence here.
+  const sourceTasks = Object.values<any>(a.traceTasks || {})
+  const milestones = sourceTasks.length ? sourceTasks
+    .filter(t => (t.task_type === 'TT_Mile' || t.task_type === 'TT_FinMile') && t.status_code !== 'TK_Complete')
+    .sort((x, y) => milestoneDate(x).localeCompare(milestoneDate(y))) : arr(a.milestones)
+  const twoWeek = arr(a.twoWeekLookahead)
+  const notStartedList = arr(a.notStartedActivities)
+  const finishedList = arr(a.finishedActivities)
   const inProgressList = arr(a.inProgressActivities)
-  const longestPath = arr(a.longestPathActivities).slice(0, 100)
-  const noTies = arr(a.noTies).slice(0, 50)
+  const longestPath = (Array.isArray(a.longestPathActivities) ? a.longestPathActivities : Object.values(a.traceTasks || {}))
+    .filter((t: any) => t?.driving_path_flag === 'Y')
+  const noTies = arr(a.noTies)
 
-  const multiPathsResult = (() => {
-    try { return analyzeMultipleFloatPaths(arr(a.allTasksForPaths), 5, 5) }
-    catch { return null }
-  })()
+  // Group by recorded float only. Equal float does not imply a path.
+  const groups = new Map<number, any[]>()
+  for (const task of arr(a.allTasksForPaths)) {
+    const raw = String(task.total_float_hr_cnt ?? '').trim()
+    const hours = Number(raw)
+    if (!raw || !Number.isFinite(hours) || hours > 40 || task.status_code === 'TK_Complete') continue
+    if (!groups.has(hours)) groups.set(hours, [])
+    groups.get(hours)!.push(task)
+  }
+  const floatGroups = Array.from(groups).sort(([left], [right]) => left - right)
 
   const risksCritical = num(a.risksCritical, 0)
   const risksHigh = num(a.risksHigh, 0)
@@ -175,7 +168,7 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
   const versionLabel = version.versionLabel || version.fileName || 'v1 · working draft'
 
   return (
-    <div className="p-6 max-w-[920px] mx-auto h-full overflow-y-auto">
+    <div className="p-6 max-w-[920px] mx-auto h-full overflow-y-auto print:h-auto print:overflow-visible">
       <Link href="/dashboard/reports" className="text-[12px] text-slate-500 hover:text-slate-800 print:hidden">
         ‹ Reports
       </Link>
@@ -183,7 +176,7 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
       {/* ── Action bar ──────────────────────────────────────────────────── */}
       <div className="print:hidden flex items-center justify-between gap-3 flex-wrap rounded-2xl border border-slate-200 bg-white p-3 mt-3 mb-4">
         <span className="text-[12px] text-slate-500">
-          Comprehensive project report — every diagnostic in one document. Print to PDF and send to the owner.
+          Print the selected schedule, activity details and available diagnostics in one document.
         </span>
         <span className="flex items-center gap-2">
           <WordButton enabled={false} />
@@ -192,7 +185,7 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
       </div>
 
       {/* ── The printable card ──────────────────────────────────────────── */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      <div data-cpm-report-body className="rounded-2xl border border-slate-200 bg-white p-6">
         <ReportHeader
           title="Complete Project Report"
           reportNo={reportNo}
@@ -216,20 +209,20 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
         {/* Key Dates */}
         <SubLabel>Key dates</SubLabel>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4 print:break-inside-avoid">
-          <DateBox label="NTP" value={fmtShortDate(ntp)} />
-          <DateBox label="Original Comp." value={fmtShortDate(contractEnd)} />
-          <DateBox label="Revised Comp." value={fmtShortDate(revisedComp)} tone={revisedComp && contractEnd && revisedComp !== contractEnd ? 'amber' : undefined} />
-          <DateBox label="Data Date" value={fmtShortDate(dataDate)} />
-          <DateBox label="Substantial (manual)" value={fmtShortDate(manualSubst)} />
-          <DateBox label="Substantial (XER)" value={fmtShortDate(substantialXER)} />
-          <DateBox label="Final Completion" value={fmtShortDate(finalCompletion)} />
-          <DateBox label="Projected End" value={fmtShortDate(projectedEnd)} tone={daysBehind > 0 ? 'red' : undefined} />
+          <DateBox label="Schedule start" value={fmtShortDate(a.projectStartDate)} />
+          <DateBox label="Original completion" value={fmtShortDate(basis?.originalContractCompletion)} />
+          <DateBox label="Authorized completion" value={fmtShortDate(revisedComp)} />
+          <DateBox label="Data date" value={fmtShortDate(dataDate)} />
+          <DateBox label="NTP" value={fmtShortDate(basis?.ntp)} />
+          <DateBox label="Scheduled substantial completion" value={fmtShortDate(a.substantialCompletionDate)} />
+          <DateBox label="Scheduled end" value={fmtShortDate(a.projectScheduledEnd)} />
+          <DateBox label="Forecast completion" value={fmtShortDate(projectedEnd)} tone={daysBehind !== null && daysBehind > 0 ? 'red' : undefined} />
         </div>
 
         {/* KPI tiles */}
         <SubLabel>Key metrics</SubLabel>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4 print:break-inside-avoid">
-          <KPI label="Days Behind" value={daysBehind > 0 ? `+${daysBehind}` : `${daysBehind}`} tone={daysBehind > 0 ? 'red' : 'green'} caption={daysBehind > 0 ? 'past revised end' : 'on or ahead of plan'} />
+          <KPI label="Days Behind" value={daysBehind === null ? '—' : daysBehind > 0 ? `+${daysBehind}` : `${daysBehind}`} tone={daysBehind === null ? 'slate' : daysBehind > 0 ? 'red' : 'green'} caption={daysBehind === null ? 'Comparison unavailable' : daysBehind > 0 ? 'past authorized end' : 'on or ahead of plan'} />
           <KPI label="Work Complete" value={`${Math.round(workComplete)}%`} tone="blue" caption={constructionCount ? `${constructionCount} construction acts` : 'effective % across activities'} />
           <KPI label="Total Activities" value={String(totalActivities)} tone="slate" caption={`${complete} done · ${inProgress} active · ${notStarted} not started`} />
           <KPI label="Negative Float" value={String(negativeFloat)} tone={negativeFloat > 0 ? 'red' : 'green'} caption="activities" />
@@ -246,96 +239,45 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
         {/* ─────── 2. CRITICAL PATH DRIVERS ──────────────────────────── */}
         {criticalDrivers.length > 0 && (
           <Section>
-            <SectionBar tag="CRIT" title="Critical Path Drivers" rightMeta={`${criticalDrivers.length}${arr(a.criticalDrivers).length > criticalDrivers.length ? ` of ${arr(a.criticalDrivers).length}` : ''} activities`} />
-            <Note>Activities driving the project finish — total float ≤ 0 days.</Note>
+            <SectionBar tag="CRIT" title="Critical Activities" rightMeta={`${criticalDrivers.length} activities`} />
+            <Note>Incomplete activities with zero or negative total float. Confirm driving relationships in the schedule logic.</Note>
             <ActivityTable rows={criticalDrivers} columns={['code', 'name', 'float', 'earlyStart', 'earlyEnd']} />
           </Section>
         )}
 
         {/* ─────── 3. LONGEST PATH ───────────────────────────────────── */}
-        {longestPath.length > 0 && (
-          <Section>
-            <SectionBar tag="LP" title="Longest Path" rightMeta={`${longestPath.length} activities`} />
-            <Note>P6 driving_path_flag = 'Y' activities.</Note>
+        <Section>
+          <SectionBar tag="LP" title="Longest Path Flags" rightMeta={`${longestPath.length} flagged activities`} />
+          {longestPath.length ? (
             <ActivityTable rows={longestPath} columns={['code', 'name', 'float', 'earlyStart', 'earlyEnd']} />
-          </Section>
-        )}
+          ) : <Note>Longest path unavailable. No P6 longest path flags were found in this version.</Note>}
+        </Section>
 
-        {/* ─────── 4. MULTIPLE FLOAT PATHS ───────────────────────────── */}
-        {multiPathsResult && multiPathsResult.paths.length > 0 && (
+        {floatGroups.length > 0 && (
           <Section>
-            <SectionBar tag="MFP" title="Multiple Float Paths" rightMeta={`Top ${multiPathsResult.paths.length} · drives ${multiPathsResult.finalCompletionMilestone}`} />
-            <Note>
-              The analysis ranks the top driving chains beyond P6's single critical path.
-              <b> Path 1 is critical</b> (≤0 float). <b>Paths 2–5 are near-critical</b> —
-              today's near-critical becomes tomorrow's critical after one slip.
-            </Note>
-            {multiPathsResult.paths.map(path => {
-              const tone = path.isCritical ? COLORS.red : path.isNearCritical ? COLORS.amber : COLORS.slate
-              const tag = path.isCritical ? 'CRITICAL' : path.isNearCritical ? 'NEAR-CRITICAL' : 'PATH'
-              return (
-                <div key={path.pathNumber} className="mb-4 border border-slate-200 rounded-lg overflow-hidden print:break-inside-avoid">
-                  <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-200 bg-slate-50">
-                    <span className="font-mono text-[9px] font-bold text-white px-1.5 py-0.5 rounded uppercase tracking-wider" style={{ background: tone }}>
-                      P{path.pathNumber} · {tag}
-                    </span>
-                    <span className="text-[12px] font-bold truncate flex-1" style={{ color: COLORS.ink }}>{path.pathName}</span>
-                    <span className="font-mono text-[10px] text-slate-500">
-                      {path.activities.length} acts · {path.floatDays < 0 ? `${path.floatDays}d (behind)` : path.floatDays === 0 ? '0d' : `${path.floatDays}d float`}
-                    </span>
-                  </div>
-                  <div className="px-3 py-2 text-[11px] text-slate-600 leading-relaxed border-b border-slate-200 italic">
-                    {path.plainExplanation}
-                  </div>
-                  <table className="w-full text-[10.5px]">
-                    <thead>
-                      <tr className="text-left text-[8.5px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                        <th className="py-1.5 px-3">Code</th>
-                        <th className="py-1.5 px-3">Activity</th>
-                        <th className="py-1.5 px-3 text-right">Start</th>
-                        <th className="py-1.5 px-3 text-right">Finish</th>
-                        <th className="py-1.5 px-3 text-right">Float</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {path.activities.slice(0, 30).map((t, i) => {
-                        const fl = Math.round(parseFloat(t.total_float_hr_cnt || '0') / 8)
-                        const flColor = fl < 0 ? COLORS.red : fl === 0 ? COLORS.amber : COLORS.green
-                        return (
-                          <tr key={i} className="border-b border-slate-100">
-                            <td className="py-1 px-3 font-mono font-bold" style={{ color: COLORS.ink }}>{t.task_code}</td>
-                            <td className="py-1 px-3 text-slate-700">{trunc(t.task_name, 60)}</td>
-                            <td className="py-1 px-3 text-right text-slate-600 font-mono">{(t.early_start_date || t.target_start_date || '').slice(0, 10)}</td>
-                            <td className="py-1 px-3 text-right text-slate-600 font-mono">{(t.early_end_date || t.target_end_date || '').slice(0, 10)}</td>
-                            <td className="py-1 px-3 text-right font-mono font-bold" style={{ color: flColor }}>{fl}d</td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                  {path.activities.length > 30 && (
-                    <div className="px-3 py-1.5 text-[9px] text-slate-400 italic border-t border-slate-100">
-                      Showing first 30 of {path.activities.length} activities.
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+            <SectionBar tag="MFP" title="Low-Float Groups" rightMeta={`${floatGroups.length} groups`} />
+            <Note>Incomplete activities with up to 40 hours of total float. Equal float alone cannot establish a driving path.</Note>
+            {floatGroups.map(([hours, activities]) => (
+              <div key={hours} className="mb-4">
+                <SubLabel>{hours} hours of float · {activities.length} activities</SubLabel>
+                <ActivityTable rows={activities} columns={['code', 'name', 'float', 'earlyStart', 'earlyEnd']} />
+              </div>
+            ))}
           </Section>
         )}
 
         {/* ─────── 5. OUT-OF-SEQUENCE ────────────────────────────────── */}
         {outOfSequence.length > 0 && (
           <Section>
-            <SectionBar tag="OOS" title="Construction Sequence Problems" rightMeta={`${outOfSequence.length}${arr(a.outOfSequence).length > outOfSequence.length ? ` of ${arr(a.outOfSequence).length}` : ''}`} />
-            <Note>Activities started or finished out of logical order with their predecessor — matches P6 Schedule Log convention.</Note>
+            <SectionBar tag="OOS" title="Construction Sequence Problems" rightMeta={`${outOfSequence.length}`} />
+            <Note>Recorded progress conflicts with predecessor logic. Check actual dates and relationship types.</Note>
             <table className="w-full text-[10.5px] mb-3">
               <THead cols={['Activity', 'Name', 'Category', 'Violations', 'Predecessor']} widths={['14%', undefined, '14%', '10%', '14%']} />
               <tbody>
                 {outOfSequence.map((o: any, i: number) => (
                   <tr key={i} className="border-b border-slate-100 print:break-inside-avoid">
                     <td className="py-1.5 px-2 font-mono font-bold" style={{ color: COLORS.ink }}>{o.task?.task_code || '—'}</td>
-                    <td className="py-1.5 px-2 text-slate-700">{trunc(o.task?.task_name, 50)}</td>
+                    <td className="py-1.5 px-2 text-slate-700">{o.task?.task_name || '—'}</td>
                     <td className="py-1.5 px-2 text-slate-600">{o.category || '—'}</td>
                     <td className="py-1.5 px-2 font-mono text-center">{Array.isArray(o.violations) ? o.violations.length : 1}</td>
                     <td className="py-1.5 px-2 font-mono text-slate-600">{o.pred?.task_code || '—'}</td>
@@ -350,14 +292,14 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
         {longLeadItems.length > 0 && (
           <Section>
             <SectionBar tag="LL" title="Long Lead Items" rightMeta={`${longLeadAtRisk} at risk · ${longLeadTotal} total`} />
-            <Note>Procurement activities ≥35 calendar days duration. Sorted by float ascending.</Note>
+            <Note>Procurement activities lasting at least 35 working days, sorted by total float.</Note>
             <table className="w-full text-[10.5px] mb-3">
               <THead cols={['Activity', 'Name', 'Duration', 'Remaining', 'Float', 'Status']} widths={['14%', undefined, '10%', '10%', '10%', '10%']} />
               <tbody>
                 {longLeadItems.map((it: any, i: number) => (
                   <tr key={i} className="border-b border-slate-100 print:break-inside-avoid">
                     <td className="py-1.5 px-2 font-mono font-bold" style={{ color: COLORS.ink }}>{it.task_code || '—'}</td>
-                    <td className="py-1.5 px-2 text-slate-700">{trunc(it.task_name, 50)}</td>
+                    <td className="py-1.5 px-2 text-slate-700">{it.task_name || '—'}</td>
                     <td className="py-1.5 px-2 font-mono text-slate-600">{it.durationDays}d</td>
                     <td className="py-1.5 px-2 font-mono text-slate-600">{it.remainingDays}d</td>
                     <td className="py-1.5 px-2 font-mono font-bold" style={{ color: it.floatDays <= 14 ? COLORS.red : COLORS.ink }}>{it.floatDays}d</td>
@@ -372,8 +314,8 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
         {/* ─────── 7. SUBMITTALS ─────────────────────────────────────── */}
         {submittals.length > 0 && (
           <Section>
-            <SectionBar tag="SUB" title="Submittals" rightMeta={`${submittals.length} pairs`} />
-            <Note>Submit + Review/Approval activity pairs detected by activity name.</Note>
+            <SectionBar tag="SUB" title="Submittals" rightMeta={`${submittals.length} activities`} />
+            <Note>Open submittals and their review activities identified by name and schedule links.</Note>
             <ActivityTable rows={submittals} columns={['code', 'name', 'float', 'earlyStart', 'earlyEnd', 'status']} />
           </Section>
         )}
@@ -381,7 +323,7 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
         {/* ─────── 8. MILESTONES ─────────────────────────────────────── */}
         {milestones.length > 0 && (
           <Section>
-            <SectionBar tag="MS" title="Key Milestones" rightMeta={`${milestones.length}`} />
+            <SectionBar tag="MS" title={sourceTasks.length ? 'Open Milestones' : 'Saved milestone summary'} rightMeta={`${milestones.length}`} />
             <ActivityTable rows={milestones} columns={['code', 'name', 'earlyStart', 'earlyEnd', 'status']} />
           </Section>
         )}
@@ -398,7 +340,7 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
         {/* ─────── 10. NO TIES ──────────────────────────────────────── */}
         {noTies.length > 0 && (
           <Section>
-            <SectionBar tag="NT" title="Activities with No Logic Ties" rightMeta={`${noTies.length}${arr(a.noTies).length > noTies.length ? ` of ${arr(a.noTies).length}` : ''}`} />
+            <SectionBar tag="NT" title="Activities with Missing Logic Ties" rightMeta={`${noTies.length}`} />
             <Note>Activities missing either a predecessor or successor — schedule quality issues.</Note>
             <ActivityTable rows={noTies} columns={['code', 'name', 'earlyStart', 'earlyEnd', 'status']} />
           </Section>
@@ -438,14 +380,14 @@ function ReportContent({ project, version, orgName }: { project: Project; versio
 
         {notStartedList.length > 0 && (
           <Section>
-            <SectionBar tag="A2" title="Appendix · Activities Not Started" rightMeta={`${notStartedList.length}${arr(a.notStartedActivities).length > notStartedList.length ? ` of ${arr(a.notStartedActivities).length}` : ''}`} />
+            <SectionBar tag="A2" title="Appendix · Activities Not Started" rightMeta={`${notStartedList.length}`} />
             <ActivityTable rows={notStartedList} columns={['code', 'name', 'float', 'earlyStart', 'earlyEnd']} />
           </Section>
         )}
 
         {finishedList.length > 0 && (
           <Section>
-            <SectionBar tag="A3" title="Appendix · Recently Finished Activities" rightMeta={`${finishedList.length}${arr(a.finishedActivities).length > finishedList.length ? ` of ${arr(a.finishedActivities).length}` : ''}`} />
+            <SectionBar tag="A3" title="Appendix · Finished Activities" rightMeta={`${finishedList.length}`} />
             <ActivityTable rows={finishedList} columns={['code', 'name', 'actStart', 'actEnd']} />
           </Section>
         )}
@@ -570,8 +512,8 @@ function THead({ cols, widths }: { cols: string[]; widths?: (string | undefined)
 function ActivityTable({ rows, columns }: { rows: any[]; columns: string[] }) {
   const colDef: Record<string, { label: string; width?: string; render: (r: any) => string; mono?: boolean; bold?: boolean; align?: 'left' | 'right' }> = {
     code: { label: 'Activity ID', width: '14%', render: r => r.task_code || r.code || '—', mono: true, bold: true },
-    name: { label: 'Activity Name', render: r => trunc(r.task_name || r.name || '—', 55) },
-    float: { label: 'Float (hr)', width: '10%', render: r => r.total_float_hr_cnt || '0', mono: true, align: 'right' },
+    name: { label: 'Activity Name', render: r => r.task_name || r.name || '—' },
+    float: { label: 'Float (hr)', width: '10%', render: r => String(r.total_float_hr_cnt ?? '').trim() || '—', mono: true, align: 'right' },
     pct: { label: '% Complete', width: '10%', render: r => `${Math.round(parseFloat(r.phys_complete_pct || '0'))}%`, mono: true, align: 'right' },
     earlyStart: { label: 'Early Start', width: '13%', render: r => shortDate(r.early_start_date || r.target_start_date), mono: true },
     earlyEnd: { label: 'Early Finish', width: '13%', render: r => shortDate(r.early_end_date || r.target_end_date), mono: true },
@@ -607,6 +549,9 @@ function ActivityTable({ rows, columns }: { rows: any[]; columns: string[] }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
+function milestoneDate(t: any): string {
+  return String(t.early_end_date || t.early_start_date || t.target_end_date || t.target_start_date || '9999')
+}
 function num(v: any, fallback: number): number {
   const n = typeof v === 'number' ? v : typeof v === 'string' ? parseFloat(v) : NaN
   return isFinite(n) ? n : fallback
@@ -616,10 +561,6 @@ function arr<T = any>(v: any): T[] {
 }
 function shortDate(d?: string): string {
   return formatCalendarDate(d, 'numeric-2')
-}
-function trunc(s: string | undefined, max: number): string {
-  if (!s) return '—'
-  return s.length > max ? s.slice(0, max - 1) + '…' : s
 }
 function statusLabel(code?: string): string {
   switch (code) {

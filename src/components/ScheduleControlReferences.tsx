@@ -28,7 +28,7 @@ export default function ScheduleControlReferences({project,workflow}:{project:an
   {open&&<WorkspaceDialog title="Approved control references" busy={busy} onClose={()=>{if(!busy)setOpen(false)}}>
    {canManage?<form onSubmit={assign} className="space-y-4"><label className="block text-sm">Reference type<select disabled={busy} value={kind} onChange={e=>{setKind(e.target.value as ReferenceKind);setChoice('')}} className="block w-full border rounded p-2 mt-1"><option value="baseline">Approved baseline</option><option value="update">Active control update</option></select></label>
     <label className="block text-sm">Eligible submission<select disabled={busy||workflow.loading} value={choice} onChange={e=>setChoice(e.target.value)} className="block w-full border rounded p-2 mt-1"><option value="">Choose a submission</option>{candidates.map((v:any)=><option key={v.id} value={v.id}>{label(v)} · {scheduleDataDate(v)?browserDate(scheduleDataDate(v)):'Date unavailable'}</option>)}</select></label>
-    {!candidates.length&&<p className="text-sm text-slate-600">Record the required decision in QC & decisions before assigning a reference.</p>}
+    {!candidates.length&&<p className="text-sm text-slate-600">No eligible control references are available. You can still compare saved submissions in Changes &amp; Trends.</p>}
     {kind==='update'&&!baseline&&<p className="text-sm text-amber-800">Assign the approved baseline first.</p>}
     {kind==='baseline'&&update&&<p className="text-sm text-amber-800">Assigning a baseline clears the current control update. Assign an accepted update afterward.</p>}
     {selectedId&&selectedId===current&&<p className="text-sm text-slate-600">This submission is already assigned.</p>}

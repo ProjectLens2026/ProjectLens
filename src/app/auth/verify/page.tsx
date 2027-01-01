@@ -2,11 +2,9 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
 export default function VerifySuccessPage() {
-  const router = useRouter()
   const [verifying, setVerifying] = useState(true)
   const [userEmail, setUserEmail] = useState<string | null>(null)
 
@@ -64,7 +62,7 @@ export default function VerifySuccessPage() {
                 Your account is active.
               </p>
               <button
-                onClick={() => router.push('/dashboard')}
+                onClick={() => window.location.replace('/dashboard/workspace')}
                 className="w-full bg-blue-600 text-white py-3.5 rounded-xl font-bold text-sm hover:bg-blue-700 transition-colors">
                 Continue to Dashboard →
               </button>

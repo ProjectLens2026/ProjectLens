@@ -19,24 +19,24 @@ type Config = {
 
 const CONFIG: Record<Mode, Config> = {
   critical: {
-    title: 'Critical Path Report',
+    title: 'Critical Activities',
     kind: 'CP',
-    intro: 'Activities identified in the active XER analysis as critical drivers of project completion.',
+    intro: 'Incomplete activities with zero or negative total float. Confirm driving relationships in the schedule logic. Float uses eight-hour days.',
   },
   longest: {
-    title: 'Longest Path Report',
+    title: 'Longest Path Flags',
     kind: 'LP',
-    intro: 'Activities identified on the schedule’s longest path, presented in schedule order where available.',
+    intro: 'Only activities marked with the P6 longest path flag are included. Float uses eight-hour days.',
   },
   'near-critical': {
-    title: 'Near-Critical / Multiple Float Paths Report',
+    title: 'Low-Float Groups',
     kind: 'NCP',
-    intro: 'Low-float driving chains derived from the current XER data. This view does not recalculate CPM; it organizes the schedule’s exported path/float information for review.',
+    intro: 'The five lowest groups with at least two incomplete activities and up to 15 days of total float. Groups use rounded eight-hour days. Equal float alone cannot establish a driving path.',
   },
   quality: {
     title: 'Schedule Quality Report',
     kind: 'QUAL',
-    intro: 'Focused schedule-quality review using the integrity evidence currently stored from the active XER.',
+    intro: 'Focused schedule-quality review using the integrity evidence currently stored from the selected schedule.',
   },
 }
 
@@ -59,7 +59,8 @@ export default function ScheduleInsightReportPage({ mode }: { mode: Mode }) {
   const nearCritical = useMemo(() => {
     if (mode !== 'near-critical' || !a?.allTasksForPaths) return null
     try {
-      return analyzeMultipleFloatPaths(a.allTasksForPaths, 15, 5)
+      const withFloat = a.allTasksForPaths.filter((t: any) => String(t.total_float_hr_cnt ?? '').trim() && Number.isFinite(Number(t.total_float_hr_cnt)))
+      return withFloat.length ? analyzeMultipleFloatPaths(withFloat, 15, 5) : null
     } catch {
       return null
     }
@@ -71,7 +72,7 @@ export default function ScheduleInsightReportPage({ mode }: { mode: Mode }) {
   const rows = mode === 'critical'
     ? (a.criticalDrivers || [])
     : mode === 'longest'
-      ? (a.longestPathActivities || [])
+      ? (Array.isArray(a.longestPathActivities) ? a.longestPathActivities : Object.values(a.traceTasks || {})).filter((t: any) => t?.driving_path_flag === 'Y')
       : []
 
   return (
@@ -98,7 +99,7 @@ export default function ScheduleInsightReportPage({ mode }: { mode: Mode }) {
             tag="CP"
             title="Critical Activities"
             rows={rows}
-            empty="No critical-driver activities are available for this schedule version."
+            empty="No incomplete activities with zero or negative float were identified."
           />
         )}
 
@@ -107,7 +108,7 @@ export default function ScheduleInsightReportPage({ mode }: { mode: Mode }) {
             tag="LP"
             title="Longest Path Activities"
             rows={rows}
-            empty="No longest-path activities are available for this schedule version."
+            empty="Longest path unavailable. No P6 longest path flags were found in this version."
           />
         )}
 
@@ -152,26 +153,23 @@ function ActivityReportSection({ tag, title, rows, empty }: { tag: string; title
 
 function NearCriticalSection({ result }: { result: any }) {
   if (!result) {
-    return <EmptyState text="Multiple float-path data is not available for this version. Re-upload the XER if this schedule predates path analysis." />
+    return <EmptyState text="No usable low-float records are available for this version." />
   }
   if (!result.paths?.length) {
-    return <EmptyState text="No ranked paths were found at or below the 15-day float review threshold." />
+    return <EmptyState text="No groups of two or more activities met the 15-day threshold." />
   }
 
   return (
     <section>
-      <SectionBar tag="NCP" title="Ranked Low-Float Paths" right={`Top ${result.paths.length}`} />
+      <SectionBar tag="NCP" title="Low-Float Groups" right={`Top ${result.paths.length}`} />
       <div className="space-y-4">
         {result.paths.map((path: any) => (
           <div key={path.pathNumber} className="rounded-xl border border-slate-200 overflow-hidden print:break-inside-avoid">
             <div className="flex flex-wrap items-center gap-3 bg-slate-50 border-b border-slate-200 px-4 py-2.5">
-              <div className="font-bold text-[12px] text-slate-900">Path {path.pathNumber} · {path.pathName || 'Driving chain'}</div>
+              <div className="font-bold text-[12px] text-slate-900">Group {path.pathNumber}</div>
               <div className="ml-auto text-[10px] font-mono text-slate-600">Float {numberOrDash(path.floatDays)}d</div>
               <div className="text-[10px] text-slate-500">{path.activities?.length || 0} activities</div>
             </div>
-            {path.plainExplanation ? (
-              <div className="px-4 py-2 text-[10.5px] text-slate-600 border-b border-slate-100">{path.plainExplanation}</div>
-            ) : null}
             <ActivityTable rows={path.activities || []} compact />
           </div>
         ))}
@@ -232,7 +230,7 @@ function ActivityTable({ rows, compact = false }: { rows: any[]; compact?: boole
               <td className="py-1.5 px-2 font-mono text-slate-600">{fmtShortDate(effectiveStart(t))}</td>
               <td className="py-1.5 px-2 font-mono text-slate-600">{fmtShortDate(effectiveFinish(t))}</td>
               <td className={`py-1.5 px-2 text-right font-mono font-bold ${floatDays(t) <= 0 ? 'text-red-600' : floatDays(t) <= 15 ? 'text-amber-600' : 'text-slate-700'}`}>
-                {numberOrDash(floatDays(t))}d
+                {Number.isFinite(floatDays(t)) ? `${floatDays(t)}d` : '—'}
               </td>
             </tr>
           ))}
@@ -292,9 +290,9 @@ function effectiveFinish(t: any): string | undefined {
 }
 
 function floatDays(t: any): number {
-  if (typeof t.floatDays === 'number') return Math.round(t.floatDays)
-  const h = parseFloat(t.total_float_hr_cnt || '0')
-  return isNaN(h) ? 0 : Math.round(h / 8)
+  if (typeof t.floatDays === 'number') return t.floatDays
+  const h = String(t.total_float_hr_cnt ?? '').trim()
+  return h && Number.isFinite(Number(h)) ? Number(h) / 8 : Number.NaN
 }
 
 function numberOrDash(n: any): string {

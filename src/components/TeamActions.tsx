@@ -1,4 +1,6 @@
 'use client'
+import {Printer} from 'lucide-react'
+import {printProjectSheet} from '@/lib/printProjectSheet'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ListChecks,Mail,Download,Search,ExternalLink,X,Copy} from 'lucide-react'
 import type {Project} from '@/lib/projectStore'
@@ -40,8 +42,8 @@ function EmailActions({project,items,day,close}:{project:string;items:ActionItem
   </dialog>
 }
 
-type Props={project:Project;rows:TrackerRow[];userId?:string;onOpen:(id:string)=>void;reveal?:number}
-export default function TeamActions({project,rows,userId,onOpen,reveal}:Props){
+type Props={schedule?:string;project:Project;rows:TrackerRow[];userId?:string;onOpen:(id:string)=>void;reveal?:number}
+export default function TeamActions({project,rows,userId,onOpen,reveal,schedule}:Props){
   const [day,setDay]=useState(localDay)
   const root=useRef<HTMLElement>(null),scroll=useRef<HTMLDivElement>(null)
   useEffect(()=>{
@@ -77,6 +79,17 @@ export default function TeamActions({project,rows,userId,onOpen,reveal}:Props){
   }
   useEffect(()=>{if(scroll.current)scroll.current.scrollTop=0},[view,status,query,day])
   useEffect(()=>{mark([])},[day,userId])
+  function printActions(){
+    printProjectSheet({project:title,title:'Team actions',
+      context:[schedule?'Activity matching · '+schedule:'Shared across project versions',
+        [scope,status||'All statuses',query&&'Search “'+query+'”',displayDate(day)].filter(Boolean).join(' · ')],
+      sections:[{heading:count+(chosen.length?' selected':' matching')+' actions',entries:send.map(a=>({
+        title:[a.code,a.name,a.group].filter(Boolean).join(' · '),
+        meta:[a.owner||'Unassigned',a.state,a.due?'Due '+displayDate(a.due):'No due date',a.overdue&&'Overdue',
+          a.version,a.unmatched&&'No unique match in the selected schedule'].filter(Boolean).join(' · '),
+        text:[a.note,'Saved by '+cpmActionAuthorLabel(a.editor||'Unknown')+' · '+actionStamp(a.time),a.newer&&'A newer edit is in All actions.'].filter(Boolean).join('\n')
+      }))}]})
+  }
   async function download(){
     setBusy(true);warn('')
     try{
@@ -101,6 +114,7 @@ export default function TeamActions({project,rows,userId,onOpen,reveal}:Props){
           <select value={status} aria-label="Filter actions by status" onChange={e=>{setStatus(e.target.value);mark([])}}>
             <option value="">All statuses</option><option>Open</option><option>Blocked</option><option>Closed</option>
           </select>
+          <button type="button" className="ta-btn" disabled={!send.length} onClick={printActions} title={chosen.length?'Print selected actions':'Print all matching actions'}><Printer size={15}/>Print / PDF</button>
           <button className="ta-btn" disabled={!send.length||busy} onClick={download}><Download size={15}/>Excel</button>
           <button className="ta-btn ta-primary" disabled={!send.length} onClick={()=>setDraft(send)}><Mail size={15}/>Email ({count})</button>
         </div>
@@ -130,7 +144,7 @@ export default function TeamActions({project,rows,userId,onOpen,reveal}:Props){
           </tr>)}</tbody>
         </table>:<div className="ta-empty">No matching actions. <button onClick={()=>reset('all')}>Show all actions</button></div>}
       </div>
-      <div className="ta-footer"><span aria-live="polite">{chosen.length?count+' selected':visible.length+' shown'} · {chosen.length?'Excel and email use the selection.':'Select rows to export or email a subset.'}</span>
+      <div className="ta-footer"><span aria-live="polite">{chosen.length?count+' selected':visible.length+' shown'} · {chosen.length?'Print, Excel and email use the selection.':'Select rows to print, export or email a subset.'}</span>
         {chosen.length?<button onClick={()=>mark([])}>Clear selection</button>:
           <span>{view==='mine'?'Your saves today':view==='today'?'Team saves today':'All schedule versions'} · {displayDate(day)}</span>}</div>
     </>}

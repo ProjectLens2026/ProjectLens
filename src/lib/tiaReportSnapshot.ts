@@ -33,7 +33,7 @@ export function loadTIAReportSnapshot(project: Project): TIAReportSnapshot | nul
     const k = key(project.id)
     const snapshot: TIAReportSnapshot = memory[k] || JSON.parse(sessionStorage.getItem(k) || 'null')
     if (!snapshot || snapshot.schema !== 1 || snapshot.projectId !== project.id) return null
-    const matches = [snapshot.unimpacted, snapshot.impacted].every(saved => project.versions.some(v => !v.deletedAt && v.id === saved.id && v.fileName === saved.fileName && v.uploadedAt === saved.uploadedAt))
+    const matches = [snapshot.unimpacted, snapshot.impacted].every(saved => project.versions.some(v => !v.deletedAt && !v.archivedAt && v.id === saved.id && v.fileName === saved.fileName && v.uploadedAt === saved.uploadedAt))
     return matches ? snapshot : null
   } catch { return null }
 }

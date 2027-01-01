@@ -1,3 +1,4 @@
+import { denyNonMember } from '@/lib/starterServer'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
@@ -62,6 +63,8 @@ function tableCell(text: string, opts: { bold?: boolean; color?: string; bg?: st
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await denyNonMember()
+  if (denied) return denied
   try {
     const { trend } = await req.json() as { trend: TrendAnalysisResult }
 

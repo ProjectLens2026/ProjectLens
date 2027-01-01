@@ -62,7 +62,17 @@ export function buildFloatBuckets(a: any) {
   ]
 }
 
-export function buildRiskItems(a: any): any[] {
+export function buildRiskItems(a: any, fullRegister = false): any[] {
+  // Executive summaries keep their original evidence sample.
+  const evidence = (rows: any[]) => fullRegister ? rows : rows.slice(0, 10)
+  // The saved dashboard may include only its ten earliest milestones.
+  if (fullRegister && a?.traceTasks) {
+    const saved = Array.isArray(a.milestones) ? a.milestones : []
+    const ids = new Set(saved.map((t: any) => t.task_id))
+    const additional = Object.values<any>(a.traceTasks).filter(t => t && !ids.has(t.task_id) &&
+      t.status_code !== 'TK_Complete' && ['TT_FinMile', 'TT_Mile', 'TT_StartMile'].includes(t.task_type))
+    a = { ...a, milestones: [...saved, ...additional] }
+  }
   const cats = detectRiskCategories(a)
   const longLeadAtRisk = (a?.longLeadItems || []).filter((t: any) => floatDays(t) < 0)
   const milestones = milestoneRisks(a)
@@ -77,7 +87,7 @@ export function buildRiskItems(a: any): any[] {
       description: `The current schedule indicates approximately ${Math.max(0, Number(a?.delayDays || 0))} days of completion delay against the controlling completion date.`,
       detail: 'Review the driving path, documented delay events, approved time extensions, and current recovery position before relying on the forecast.',
       recommendation: 'Confirm the contractual basis for the current completion date and document the schedule events driving the forecast variance.',
-      affectedActivities: critical.slice(0, 10),
+      affectedActivities: evidence(critical),
       actionItems: ['Verify the controlling contract completion date.', 'Confirm the current driving path and near-critical paths.', 'Document delay events and any approved time extensions.'],
     }
     if (c.id.startsWith('crit-path')) return {
@@ -86,7 +96,7 @@ export function buildRiskItems(a: any): any[] {
       description: `${Number(a?.negativeFloat || 0)} activities are currently reported with negative float.`,
       detail: 'Negative float indicates the active network is forecasting completion pressure against a required date or schedule constraint.',
       recommendation: 'Review the driving chain, constraints, remaining durations, and recovery logic before accepting the forecast.',
-      affectedActivities: critical.slice(0, 10),
+      affectedActivities: evidence(critical),
       actionItems: ['Trace the driving path to the controlling completion milestone.', 'Verify remaining durations and constraints.', 'Confirm whether a recovery plan is required.'],
     }
     if (c.id === 'longlead') return {
@@ -95,7 +105,7 @@ export function buildRiskItems(a: any): any[] {
       description: `${longLeadAtRisk.length} long-lead item${longLeadAtRisk.length === 1 ? '' : 's'} currently show negative float.`,
       detail: 'Procurement activities with insufficient float can directly constrain installation, startup, and turnover milestones.',
       recommendation: 'Confirm submittal, release, fabrication, delivery, and required-on-site dates for the exposed items.',
-      affectedActivities: longLeadAtRisk.slice(0, 10),
+      affectedActivities: evidence(longLeadAtRisk),
       actionItems: ['Confirm vendor commitments and current delivery dates.', 'Trace each exposed delivery to downstream installation.', 'Document mitigation for any item without adequate float.'],
     }
     if (c.id.startsWith('oos')) return {
@@ -104,7 +114,7 @@ export function buildRiskItems(a: any): any[] {
       description: `${oos.length} out-of-sequence activit${oos.length === 1 ? 'y is' : 'ies are'} identified in the stored schedule analysis.`,
       detail: 'Actual progress that conflicts with recorded predecessor logic can reduce forecast credibility until the network is reviewed and statused consistently.',
       recommendation: 'Review each material out-of-sequence condition and confirm whether the logic, actual dates, or remaining sequence requires correction.',
-      affectedActivities: oos.map((x: any) => x.task).filter(Boolean).slice(0, 10),
+      affectedActivities: evidence(oos.map((x: any) => x.task).filter(Boolean)),
       sequenceProblems: oos,
       actionItems: ['Validate actual dates against field records.', 'Confirm retained-logic/progress-override treatment.', 'Revise logic only where the schedule of record is demonstrably inaccurate.'],
     }
@@ -114,7 +124,7 @@ export function buildRiskItems(a: any): any[] {
       description: `${noTies.length} activities are reported without complete logic ties.`,
       detail: 'Untied activities can interrupt network continuity and weaken the credibility of path-based forecasts.',
       recommendation: 'Review open starts/finishes and confirm each exception is intentional and contractually acceptable.',
-      affectedActivities: noTies.slice(0, 10),
+      affectedActivities: evidence(noTies),
       actionItems: ['Identify valid open-end exceptions.', 'Add missing predecessors/successors where required.', 'Re-run the schedule quality check after revision.'],
     }
     if (c.id === 'health') return {
@@ -123,7 +133,7 @@ export function buildRiskItems(a: any): any[] {
       description: `The current schedule health score is ${Number(a?.healthScore || 0)}/100.`,
       detail: 'The score reflects combined schedule pressure and quality conditions and should be reviewed with the underlying evidence rather than used by itself.',
       recommendation: 'Prioritize the highest-materiality schedule conditions and confirm corrective actions with the scheduler and project team.',
-      affectedActivities: critical.slice(0, 10),
+      affectedActivities: evidence(critical),
       actionItems: ['Review the schedule quality findings.', 'Assign owners and due dates to corrective actions.', 'Re-evaluate after the next schedule revision.'],
     }
     return {
@@ -132,7 +142,7 @@ export function buildRiskItems(a: any): any[] {
       description: `${milestones.length} milestone${milestones.length === 1 ? '' : 's'} currently show negative float.`,
       detail: 'Milestone float erosion can signal exposure to contractual, owner, or key project control dates.',
       recommendation: 'Trace each affected milestone to its driving predecessors and verify the controlling date basis.',
-      affectedActivities: milestones.slice(0, 10),
+      affectedActivities: evidence(milestones),
       actionItems: ['Confirm which milestones are contractual versus project-control milestones.', 'Trace driving predecessors.', 'Document recovery or mitigation where required.'],
     }
   })

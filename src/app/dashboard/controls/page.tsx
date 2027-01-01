@@ -63,7 +63,7 @@ const CONTROL_AREAS: ControlArea[] = [
   {
     href: '/dashboard/changes',
     icon: '⇄',
-    title: 'Changes',
+    title: 'Changes & Trends',
     description: 'Review project changes and understand how the current version differs from prior submissions.',
     advanced: true,
   },

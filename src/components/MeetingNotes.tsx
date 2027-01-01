@@ -1,4 +1,6 @@
 'use client'
+import {Printer} from 'lucide-react'
+import {printProjectSheet} from '@/lib/printProjectSheet'
 
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
@@ -66,6 +68,14 @@ export default function MeetingNotes({p,notes,row,close,save}:Props){
     try{await navigator.clipboard.writeText(reviewText(items,project,version));say('Copied '+items.length+' review '+(items.length===1?'note.':'notes.'))}
     catch{say('Clipboard unavailable. Select the text manually or export to Excel.')}
   }
+  function printNotes(){
+    printProjectSheet({project,title:'PM review notes',
+      context:['Internal to the project team · Saved notes only',version,
+        [filter||'All sections',query&&'Search “'+query+'”'].filter(Boolean).join(' · ')],
+      sections:[{heading:visible.length+' of '+notes.length+' saved notes',entries:visible.map(n=>({
+        title:[n.section,activityLabel(n.activity)].filter(Boolean).join(' · '),meta:meta(n),text:n.text,
+      }))}]})
+  }
   function download(){
     try{downloadOverviewXlsx(reviewSheets(visible,project),[project,version,'Review-notes.xlsx'].join('-'));say('Exported the visible notes and their edit history.')}
     catch{say('Export failed. Try narrowing your search.')}
@@ -100,6 +110,7 @@ export default function MeetingNotes({p,notes,row,close,save}:Props){
       <p role="status">{message}</p>
       <div className="mn-line mn-tools"><h3>Saved notes · {visible.length} of {notes.length}</h3>
         <button disabled={!visible.length} onClick={()=>copy(visible)}><Copy size={14}/>Copy visible</button>
+        <button type="button" disabled={!visible.length||waiting} onClick={printNotes} title="Print the visible saved notes for this version"><Printer size={14}/>Print / PDF</button>
         <button disabled={!visible.length} onClick={download}><Download size={14}/>Export Excel</button></div>
       <div className="mn-line"><input type="search" placeholder="Search notes, activity or author" aria-label="Search review notes" value={query} onChange={e=>search(e.target.value)}/>
         <select value={filter} onChange={e=>only(e.target.value)} aria-label="Filter review notes by section"><option value="">All sections</option>

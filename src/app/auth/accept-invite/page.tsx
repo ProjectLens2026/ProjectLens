@@ -26,9 +26,10 @@
 // =============================================================================
 
 import { Suspense, useEffect, useState } from 'react'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import { unavailableRpc } from '@/lib/starterAccess'
 import {
   lookupInvitationByToken, acceptInvitation,
   InvitationLookup,
@@ -52,11 +53,11 @@ export default function AcceptInvitePage() {
 
 function AcceptInviteInner() {
   const searchParams = useSearchParams()
-  const router = useRouter()
   const token = searchParams.get('token') || ''
 
   const [state, setState] = useState<ViewState>('loading')
   const [invitation, setInvitation] = useState<InvitationLookup | null>(null)
+  const [verifiedId,setVerifiedId] = useState('')
   const [fullName, setFullName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -68,17 +69,31 @@ function AcceptInviteInner() {
       setState('invalid')
       return
     }
-    lookupInvitationByToken(token).then(inv => {
-      if (!inv) {
-        setState('invalid')
-      } else {
-        setInvitation(inv)
-        setState('form')
+    let current = true
+    setState('loading')
+    setVerifiedId('')
+    setFullName('')
+    setInvitation(null)
+    const db = createClient()
+    async function load() {
+      const result = await db.rpc('cpmreview_lookup_invite', { p_token:token })
+      // The original invitation API is only used on the pre-migration schema.
+      const inv: InvitationLookup | null = unavailableRpc(result.error)
+        ? await lookupInvitationByToken(token)
+        : result.error ? null : result.data
+      if (!current) return
+      if (!inv) { setState('invalid'); return }
+      const {data:{user}} = await db.auth.getUser()
+      if (!current) return
+      if (user?.email_confirmed_at && user.email?.toLowerCase() === inv.email.toLowerCase()) {
+        setVerifiedId(user.id)
+        if (typeof user.user_metadata?.name === 'string') setFullName(user.user_metadata.name)
       }
-    }).catch(err => {
-      console.error('[accept-invite] lookup failed:', err)
-      setState('invalid')
-    })
+      setInvitation(inv)
+      setState('form')
+    }
+    load().catch(() => { if (current) setState('invalid') })
+    return () => { current=false }
   }, [token])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -86,6 +101,11 @@ function AcceptInviteInner() {
     setError('')
     if (!invitation) return
     if (!fullName.trim()) { setError('Please enter your full name.'); return }
+    if (verifiedId) {
+      setState('submitting')
+      await finalizeJoin(verifiedId)
+      return
+    }
     if (password.length < 8) { setError('Password must be at least 8 characters.'); return }
     if (password !== confirmPassword) { setError('Passwords do not match.'); return }
 
@@ -151,7 +171,12 @@ function AcceptInviteInner() {
 
   async function finalizeJoin(userId: string) {
     if (!invitation) return
-    const result = await acceptInvitation({
+    const claim = await createClient().rpc('cpmreview_claim_invite', {
+      p_token:token, p_name:fullName.trim(),
+    })
+    const result = !unavailableRpc(claim.error)
+      ? {ok: !claim.error && claim.data?.ok === true, error:'Please verify your account and invitation, then try again.'}
+      : await acceptInvitation({
       invitationId: invitation.id,
       orgId: invitation.org_id,
       role: invitation.role,
@@ -161,14 +186,14 @@ function AcceptInviteInner() {
     })
 
     if (!result.ok) {
-      setError(`Joined sign-up but failed to add you to the workspace: ${result.error}`)
+      setError(`Unable to join this workspace. ${result.error}`)
       setState('form')
       return
     }
 
     setState('success')
     // Small delay so user sees success state, then redirect to dashboard
-    setTimeout(() => router.push('/dashboard'), 1500)
+    setTimeout(() => window.location.replace('/dashboard/workspace'), 1500)
   }
 
   // =============================================================================
@@ -278,6 +303,7 @@ function AcceptInviteInner() {
                     disabled
                     className="w-full px-4 py-3 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-600 cursor-not-allowed" />
                 </div>
+                {!verifiedId && <>
                 <div>
                   <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Set Password</label>
                   <input
@@ -305,6 +331,7 @@ function AcceptInviteInner() {
                     className="w-full px-4 py-3 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500" />
                 </div>
 
+                </>}
                 {error && (
                   <div className="bg-red-50 border border-red-200 text-red-800 text-xs px-3 py-2.5 rounded-lg font-semibold">
                     ⚠ {error}
@@ -313,9 +340,9 @@ function AcceptInviteInner() {
 
                 <button
                   type="submit"
-                  disabled={state === 'submitting' || !fullName.trim() || !password || password !== confirmPassword}
+                  disabled={state === 'submitting' || !fullName.trim() || (!verifiedId && (!password || password !== confirmPassword))}
                   className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white py-3.5 rounded-xl font-bold text-sm transition-colors">
-                  {state === 'submitting' ? 'Joining workspace...' : 'Accept & Create Account'}
+                  {state === 'submitting' ? 'Joining workspace...' : verifiedId ? 'Accept invitation' : 'Accept & Create Account'}
                 </button>
               </form>
             </>

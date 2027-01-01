@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { getActiveProject, getActiveVersion, subscribeToProjects, loadVersionAnalysis } from '@/lib/projectStore'
 import { countRiskCategories } from '@/lib/riskDetector'
 import { reportNumber } from '@/lib/reports'
-import { buildRiskItems, criticalFloatDays, projectedEnd, workCompletePct } from '@/lib/reportData'
+import { buildRiskItems, workCompletePct } from '@/lib/reportData'
 import ExecutiveReport from '@/components/reports/ExecutiveReport'
 import CurrentProjectSummary from '@/components/reports/CurrentProjectSummary'
 import ReportPageFrame from '@/components/reports/ReportPageFrame'
@@ -28,6 +28,10 @@ export default function ExecutiveSummaryReportPage() {
   const a = version?.analysis
   if (!project || !version || !a) return <ReportPageFrame><Missing /></ReportPageFrame>
 
+  const criticalFloat = (Array.isArray(a.criticalDrivers) ? a.criticalDrivers : [])
+    .map((task: any) => String(task.total_float_hr_cnt ?? '').trim())
+    .filter((hours: string) => hours && Number.isFinite(Number(hours)))
+    .reduce((lowest: number, hours: string) => Math.min(lowest, Number(hours) / 8), Infinity)
   const riskCounts = countRiskCategories(a)
   const riskItems = buildRiskItems(a)
   const topRisks = riskItems.slice(0, 5).map((r: any) => ({
@@ -48,15 +52,15 @@ export default function ExecutiveSummaryReportPage() {
         healthScore={Number(a.healthScore || 0)}
         healthLabel={a.condition || 'Not rated'}
         healthNarrative={a.communicationSummary || undefined}
-        daysBehind={Number(a.delayDays || 0)}
+        daysBehind={a.contractDelayAvailable === true && Number.isFinite(a.delayDays) ? a.delayDays : null}
         workCompletePct={workCompletePct(a)}
-        criticalFloatDays={criticalFloatDays(a)}
+        criticalFloatDays={Number.isFinite(criticalFloat) ? criticalFloat : null}
         longLeadAtRisk={Number(a.longLeadAtRisk ?? (a.longLeadItems || []).filter((x: any) => Number(x.floatDays) <= 14 && x.status_code !== 'TK_Complete').length)}
-        ntp={a.projectStartDate}
-        originalCompletion={undefined}
-        revisedCompletion={undefined}
+        ntp={a.reviewBasis?.contractDates?.ntp}
+        originalCompletion={a.reviewBasis?.contractDates?.originalContractCompletion}
+        revisedCompletion={a.contractDelayAvailable === true ? a.contractEnd : undefined}
         dataDate={versionDataDate(version)}
-        projectedEnd={projectedEnd(a)}
+        projectedEnd={a.finalCompletionForecast || a.finalCompletionDate || a.projectedEnd}
         risks={{ critical: riskCounts.critical, high: riskCounts.high, medium: riskCounts.medium }}
         sCurve={[]}
         topRisks={topRisks}

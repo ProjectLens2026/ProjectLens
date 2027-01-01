@@ -1,4 +1,6 @@
 'use client'
+import {Printer} from 'lucide-react'
+import {printProjectSheet} from '@/lib/printProjectSheet'
 import {useMemo,useRef,useState,useEffect} from 'react'
 import {ArrowLeft,ArrowLeftRight,ArrowRight,ArrowUpRight,ChevronRight,CheckCircle2,Check,ChevronDown,ClipboardCheck,Flag,Layers3,ListChecks,NotebookPen,Search,Truck,X} from 'lucide-react'
 import type {ScheduleVersion} from '@/lib/projectStore'
@@ -8,6 +10,7 @@ import {recordAction} from '@/lib/teamActions'
 import {fmt,localDay,type DashboardList as List} from '@/lib/projectDashboard'
 import {scheduleDataDate} from '@/lib/versionBrowser'
 import type {Audience,BriefDraft,BriefFinding,BriefInput,BriefProps} from '@/lib/meetingTypes'
+import {agendaRows} from '@/lib/meetingExport'
 import {agendaSources,blankDraft,chooseReference,earlierVersions,previousActions,versionKey,versionName,versionTitle,writeBrief} from '@/lib/meetingBook'
 import {meetingFindings} from '@/lib/meetingFindings'
 import type {ReviewNote} from '@/lib/meetingNotes'
@@ -204,6 +207,18 @@ function BriefScreen({p,input,comparison,refId,change,onClose,priorMeeting,noteB
   }
   const ddTitle=longDate(dd)
   const short=project.projectId||project.name
+  function printBrief(){
+    const lines=agendaRows(filtered,scope)
+    printProjectSheet({title:'Meeting brief',project:short,
+      context:['Selected schedule · '+versionTitle(version),'Comparison · '+(comparison?versionTitle(comparison):'None'),
+        [labels[scope],all&&kind&&kindLabels[kind],all&&search&&'Search “'+search+'”'].filter(Boolean).join(' · ')],
+      sections:[{heading:'Schedule summary',entries:cards.map(c=>({title:c.name+' · '+fmt(c.items.length),meta:c.sub}))},
+        {heading:(all?'Matching findings':'Suggested discussion points')+' · '+fmt(lines.length),
+          entries:lines.map((line,i)=>({title:(i+1)+'. '+line.title,
+            meta:[line.id,filtered[i].group,line.audience,filtered[i].flag,chosenBriefKeys.has(filtered[i].key)&&'On agenda'].filter(Boolean).join(' · '),
+            text:line.question+'\nRequested information · '+line.request,
+          }))}]})
+  }
   function switchList(full:boolean,k=''){top(()=>{expand(full);filter('all');query('');restrict(k);go(0)})}
   return <div ref={root}>
     {warning&&<p role="alert" className="pt-warning">{warning}</p>}
@@ -218,6 +233,7 @@ function BriefScreen({p,input,comparison,refId,change,onClose,priorMeeting,noteB
           </div>
         </div>
         <div className="buttons">
+          <button type="button" className="bt" onClick={printBrief} disabled={p.saving} title="Print the summary and matching findings across all pages"><Printer size={17}/>Print / PDF</button>
           <button className="bt" onClick={change} disabled={p.saving}><ArrowLeftRight size={17}/>Change comparison</button>
           <button className="bt primary" disabled={p.saving||!picked.length} onClick={review}>Review agenda · {picked.length} <ArrowRight size={17}/></button>
         </div>

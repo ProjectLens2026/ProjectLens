@@ -4,7 +4,7 @@ import { versionDataDate } from '@/lib/sourceScheduleDate'
 import { useEffect, useState } from 'react'
 import { getActiveProject, getActiveVersion, subscribeToProjects, loadVersionAnalysis } from '@/lib/projectStore'
 import { reportNumber } from '@/lib/reports'
-import { buildFloatBuckets, floatDays, milestoneRisks, workCompletePct } from '@/lib/reportData'
+import { buildFloatBuckets, floatDays, workCompletePct } from '@/lib/reportData'
 import FullAnalysisReport from '@/components/reports/FullAnalysisReport'
 import CurrentProjectSummary from '@/components/reports/CurrentProjectSummary'
 import ReportPageFrame from '@/components/reports/ReportPageFrame'
@@ -28,7 +28,11 @@ export default function FullScheduleReviewReportPage() {
 
   const longLead = Array.isArray(a.longLeadItems) ? a.longLeadItems : []
   const critical = Array.isArray(a.criticalDrivers) ? a.criticalDrivers : []
-  const longest = Array.isArray(a.longestPathActivities) ? a.longestPathActivities : []
+  const longest = (Array.isArray(a.longestPathActivities) ? a.longestPathActivities : Object.values(a.traceTasks || {}))
+    .filter((t: any) => t?.driving_path_flag === 'Y')
+  const milestonesAtRisk = Object.values<any>(a.traceTasks || {}).filter(t =>
+    (t.task_type === 'TT_Mile' || t.task_type === 'TT_FinMile') && t.status_code !== 'TK_Complete' &&
+    Number.isFinite(Number(t.total_float_hr_cnt)) && Number(t.total_float_hr_cnt) < 0)
   const oos = Array.isArray(a.outOfSequence) ? a.outOfSequence : []
   const noTies = Array.isArray(a.noTies) ? a.noTies : []
 
@@ -41,7 +45,7 @@ export default function FullScheduleReviewReportPage() {
       project={project}
       healthScore={Number(a.healthScore || 0)}
       healthLabel={a.condition || 'Not rated'}
-      daysBehind={Number(a.delayDays || 0)}
+      daysBehind={a.contractDelayAvailable === true && Number.isFinite(a.delayDays) ? a.delayDays : null}
       workCompletePct={workCompletePct(a)}
       totalActivities={Number(a.totalActivities || 0)}
       completedCount={Number(a.complete || 0)}
@@ -61,7 +65,7 @@ export default function FullScheduleReviewReportPage() {
       longLeadTotal={longLead.length}
       longLeadAtRisk={Number(a.longLeadAtRisk ?? longLead.filter((x: any) => x.status_code !== 'TK_Complete' && floatDays(x) <= 14).length)}
       longLeadTop={longLead.slice().sort((x: any, y: any) => floatDays(x) - floatDays(y)).slice(0, 10)}
-      milestonesAtRisk={milestoneRisks(a)}
+      milestonesAtRisk={milestonesAtRisk}
     />
   </ReportPageFrame>
 }

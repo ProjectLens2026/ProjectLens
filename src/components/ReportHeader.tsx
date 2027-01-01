@@ -59,7 +59,7 @@ export default function ReportHeader({
       {/* Top row — neutral discipline label + report title */}
       <div className="flex items-start justify-between gap-6 pb-4 border-b-2" style={{ borderColor: '#13202e' }}>
         <div>
-          <div className="text-[20px] font-extrabold leading-tight tracking-tight" style={{ color: '#13202e' }}>PROJECT CONTROLS</div>
+          <div className="text-[20px] font-extrabold leading-tight tracking-tight" style={{ color: '#13202e' }}>CPM<span style={{color:"#1765ce"}}>review</span></div>
           <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-500 mt-0.5">{REPORT_TAGLINE}</div>
         </div>
 

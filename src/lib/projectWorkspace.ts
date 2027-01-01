@@ -8,17 +8,20 @@ export const PROJECT_TABS=[
  {label:'Project Tracker',href:'/dashboard/tracker'},
  {label:'Milestone Variance',href:'/dashboard/milestone-variance'},
  {label:'Filters',href:'/dashboard/filters'},
- {label:'QC & decisions',href:'/dashboard/approval'},
+ {label:'Schedule Check',href:'/dashboard/approval'},
+ {label:'Changes & Trends',href:'/dashboard/changes'},
  {label:'Project Controls',href:'/dashboard'},
- {label:'Compare & revisions',href:'/dashboard/changes'}
+ {label:'Reports',href:'/dashboard/reports'}
 ]
 export function workspaceTab(path:string):string|null {
  if(path===PROJECT_DASHBOARD)return 'Dashboard'
- if(path==='/dashboard/approval'||path.startsWith('/dashboard/approval/'))return 'QC & decisions'
+ if(path==='/dashboard/approval'||path.startsWith('/dashboard/approval/'))return 'Schedule Check'
+ if(path==='/dashboard/filters')return 'Filters'
  if(path==='/dashboard/tracker')return 'Project Tracker'
  if(path==='/dashboard/milestone-variance')return 'Milestone Variance'
- if(path==='/dashboard/changes')return 'Compare & revisions'
- if(path==='/dashboard'||['lens','controls','reports','report','trace','risks','rfis','procurement','submittals','evm','trend','tia','project-setup'].some(s=>path==='/dashboard/'+s||path.startsWith('/dashboard/'+s+'/')))return 'Project Controls'
+ if(/^\/dashboard\/reports?(\/|$)/.test(path))return 'Reports'
+ if(path==='/dashboard/changes'||path==='/dashboard/trend')return 'Changes & Trends'
+ if(path==='/dashboard'||['lens','controls','trace','risks','rfis','procurement','submittals','evm','tia','project-setup'].some(s=>path==='/dashboard/'+s||path.startsWith('/dashboard/'+s+'/')))return 'Project Controls'
  return null
 }
 export const visibleWorkspaceProjects=(projects:any[])=>projects.filter(p=>!p.deletedAt&&!['Deleted','Archived'].includes(p.status))

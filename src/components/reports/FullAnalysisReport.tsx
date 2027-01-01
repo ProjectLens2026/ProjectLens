@@ -56,7 +56,7 @@ export interface FullAnalysisReportProps {
   // Diagnostic summary
   healthScore: number
   healthLabel: string
-  daysBehind: number
+  daysBehind: number | null
   workCompletePct: number
   totalActivities: number
   completedCount: number
@@ -120,7 +120,7 @@ export default function FullAnalysisReport(p: FullAnalysisReportProps) {
 
         <SubLabel>Schedule indicators</SubLabel>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4 print:break-inside-avoid">
-          <KPI label="Days Behind" value={p.daysBehind > 0 ? `+${p.daysBehind}` : `${p.daysBehind}`} tone={p.daysBehind > 0 ? 'red' : 'green'} caption={p.daysBehind > 0 ? 'past revised end' : 'on plan'} />
+          <KPI label="Days Behind" value={p.daysBehind === null ? '—' : p.daysBehind > 0 ? `+${p.daysBehind}` : `${p.daysBehind}`} tone={p.daysBehind === null ? 'slate' : p.daysBehind > 0 ? 'red' : 'green'} caption={p.daysBehind === null ? 'Comparison unavailable' : p.daysBehind > 0 ? 'past authorized end' : 'on plan'} />
           <KPI label="Work Complete" value={`${Math.round(p.workCompletePct)}%`} tone="blue" caption="effective % across activities" />
           <KPI label="Total Activities" value={String(p.totalActivities)} tone="slate" caption={`${p.completedCount} done · ${p.inProgressCount} active`} />
           <KPI label="Negative Float" value={String(p.negativeFloatCount)} tone={p.negativeFloatCount > 0 ? 'red' : 'green'} caption={p.negativeFloatCount === 0 ? 'no late activities' : 'activities behind'} />
@@ -131,16 +131,15 @@ export default function FullAnalysisReport(p: FullAnalysisReportProps) {
         {/* ──── 2. CRITICAL PATH ANALYSIS ──────────────────────────── */}
         {(p.criticalDriversCount > 0 || p.longestPathCount > 0) && (
           <Section>
-            <SectionBar tag="CPA" title="Critical Path Analysis" rightMeta={`${p.criticalDriversCount} drivers · ${p.longestPathCount} longest path acts`} />
+            <SectionBar tag="CPA" title="Critical Activities and Longest Path Flags" rightMeta={`${p.criticalDriversCount} critical · ${p.longestPathCount} longest path flags`} />
             <Note>
-              Critical path drivers are activities with total float ≤ 0 — they directly
-              control the project finish date. Longest path activities are tagged
-              <span className="font-mono"> driving_path_flag = 'Y'</span> by P6.
+              Incomplete activities with zero or negative float are critical. A driving sequence requires a review of the logic.
+              {p.longestPathCount === 0 ? ' Longest path unavailable. No P6 longest path flags were found.' : ' Longest path activities are flagged in the source schedule.'}
             </Note>
 
             {p.criticalDriversTop.length > 0 && (
               <>
-                <SubLabel>Top critical drivers · sample of {p.criticalDriversTop.length}{p.criticalDriversCount > p.criticalDriversTop.length ? ` of ${p.criticalDriversCount}` : ''}</SubLabel>
+                <SubLabel>Critical activities · sample of {p.criticalDriversTop.length}{p.criticalDriversCount > p.criticalDriversTop.length ? ` of ${p.criticalDriversCount}` : ''}</SubLabel>
                 <ActivityTable rows={p.criticalDriversTop} columns={['code', 'name', 'float', 'earlyStart', 'earlyEnd']} />
               </>
             )}
@@ -241,14 +240,12 @@ export default function FullAnalysisReport(p: FullAnalysisReportProps) {
           <Section>
             <SectionBar tag="PRO" title="Procurement Health" rightMeta={`${p.longLeadAtRisk} at risk · ${p.longLeadTotal} total`} />
             <Note>
-              Long-lead items are procurement activities with ≥35 calendar days duration.
-              "At risk" = float ≤ 14 days; further slip translates directly into project
-              completion delay.
+              Procurement activities lasting at least 35 working days. Check incomplete items with up to 14 days of float against their successors.
             </Note>
             <div className="grid grid-cols-3 gap-2 mb-3 print:break-inside-avoid">
               <KPI label="Total long-lead" value={String(p.longLeadTotal)} tone="slate" caption="≥35 days duration" />
               <KPI label="At risk" value={String(p.longLeadAtRisk)} tone={p.longLeadAtRisk > 0 ? 'red' : 'green'} caption="≤14 days float" />
-              <KPI label="Healthy" value={String(p.longLeadTotal - p.longLeadAtRisk)} tone="green" caption=">14 days float" />
+              <KPI label="Other items" value={String(p.longLeadTotal - p.longLeadAtRisk)} tone="slate" caption="Includes completed items" />
             </div>
             {p.longLeadTop.length > 0 && (
               <>
@@ -287,8 +284,7 @@ export default function FullAnalysisReport(p: FullAnalysisReportProps) {
           <Section>
             <SectionBar tag="MS" title="Milestones at Risk" rightMeta={`${p.milestonesAtRisk.length}`} />
             <Note>
-              Contract milestones with negative float — projected to be missed based
-              on current schedule. Owner notification typically required within 7 days.
+              Open milestones with negative float. Check the forecast against the applicable target dates.
             </Note>
             <ActivityTable rows={p.milestonesAtRisk} columns={['code', 'name', 'float', 'earlyEnd', 'status']} />
           </Section>
@@ -418,7 +414,7 @@ function ActivityTable({ rows, columns }: { rows: any[]; columns: string[] }) {
   const colDef: Record<string, { label: string; width?: string; render: (r: any) => string; mono?: boolean; bold?: boolean; align?: 'left' | 'right' }> = {
     code: { label: 'Activity ID', width: '14%', render: r => r.task_code || r.code || '—', mono: true, bold: true },
     name: { label: 'Activity Name', render: r => trunc(r.task_name || r.name || '—', 50) },
-    float: { label: 'Float (hr)', width: '10%', render: r => r.total_float_hr_cnt || '0', mono: true, align: 'right' },
+    float: { label: 'Float (hr)', width: '10%', render: r => String(r.total_float_hr_cnt ?? '').trim() || '—', mono: true, align: 'right' },
     earlyStart: { label: 'Early Start', width: '12%', render: r => shortDate(r.early_start_date || r.target_start_date), mono: true },
     earlyEnd: { label: 'Early Finish', width: '12%', render: r => shortDate(r.early_end_date || r.target_end_date), mono: true },
     status: { label: 'Status', width: '10%', render: r => statusLabel(r.status_code) },

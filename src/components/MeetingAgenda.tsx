@@ -1,4 +1,6 @@
 'use client'
+import {Printer} from 'lucide-react'
+import {printProjectSheet} from '@/lib/printProjectSheet'
 
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
@@ -6,6 +8,7 @@ import {ArrowUpRight,CalendarDays,Check,Copy,Download,ExternalLink,Link2,ListTod
 import {dayOffset,localDay} from '@/lib/projectDashboard'
 import {sourceDay} from '@/lib/sourceScheduleDate'
 import {type ActionFields} from '@/lib/teamActions'
+import {versionTitle} from '@/lib/meetingBook'
 import {agendaEmail,agendaRows,audienceIds,audiences,meetingDate,sameAction} from '@/lib/meetingExport'
 import type {BriefProps,BriefFinding,Audience,BriefMeeting} from '@/lib/meetingTypes'
 import MeetingInvite,{CopyJoin} from './MeetingInvite'
@@ -177,6 +180,14 @@ export default function MeetingAgenda({p,input,draft,items,priorMeeting,exit,ope
     if(date)void persist(()=>update({date}),'Meeting date saved.')
   }
   const printable=agendaRows(items,scope)
+  function printAgenda(){
+    printProjectSheet({project,title:'Coordination meeting',
+      context:[meetingDate(meetingDay)+' · '+versionTitle(p.version),scope==='all'?'All participants':audiences[scope]],
+      sections:[{heading:'Agenda · '+printable.length,entries:printable.map((line,i)=>({
+        title:number(i)+'. '+line.title,meta:[line.id,line.audience].filter(Boolean).join(' · '),
+        text:line.question+'\nRequested information · '+line.request,
+      }))}]})
+  }
   return <section className="agenda">
     <div className="title">
       <div><div className="line"><h1>Coordination meeting</h1><Pill tone="blue">Draft</Pill></div>
@@ -194,7 +205,7 @@ export default function MeetingAgenda({p,input,draft,items,priorMeeting,exit,ope
       </div>
       <div className="buttons">
         {p.canEdit&&<button className="bt" disabled={!itemsHere.length||dirty||saving} onClick={()=>schedule(true)}><Video size={17}/>{meeting?'Meeting setup':'Schedule meeting'}</button>}
-        <button className="bt" disabled={!itemsHere.length||editingAgenda||saving} title="Print the visible agenda or choose Save as PDF" onClick={()=>window.print()}><Download size={17}/>Export PDF</button>
+        <button className="bt" disabled={!itemsHere.length||editingAgenda||saving} title="Print the visible agenda or choose Save as PDF" onClick={printAgenda}><Printer size={17}/>Print / PDF</button>
         <button className="bt primary" disabled={!itemsHere.length||editingAgenda||saving} onClick={()=>compose(scope==='all'?itemsHere[0].audience:scope)}><Mail size={17}/>Prepare email</button>
       </div>
     </div>

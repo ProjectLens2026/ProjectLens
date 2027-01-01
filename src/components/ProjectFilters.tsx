@@ -1,4 +1,7 @@
 'use client'
+
+import {PROJECT_TABS} from '../lib/projectWorkspace'
+import {printSelection} from '../lib/schedulePrint'
 import Link from 'next/link'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -415,15 +418,6 @@ export default function ProjectFilters(p: DashboardSource) {
   return <FilterSession key={JSON.stringify([p.actor?.id, p.project.id, p.version.id])} {...p} />
 }
 // The installer limits this list to project pages found in the local application.
-const projectPages = 'overview|tracker|milestone-variance|approval|controls|changes'
-const workspaceLabels = [
-  'Dashboard',
-  'Project Tracker',
-  'Milestone Variance',
-  'QC & decisions',
-  'Project Controls',
-  'Compare & revisions',
-]
 function ProjectReturnLinks() {
   const [search, setSearch] = useState<string | null>(null)
   useEffect(() => {
@@ -445,20 +439,12 @@ function ProjectReturnLinks() {
       window.removeEventListener('popstate', read)
     }
   }, [])
-  const paths = projectPages.split('|')
-  if (search === null || !paths.some(Boolean)) return null
-  const links = paths.map((slug, i) =>
-    slug ? (
-      <Link key={slug} href={'/dashboard/' + slug + search} prefetch={false}>
-        {workspaceLabels[i]}
-      </Link>
-    ) : null,
-  )
+  if (search === null) return null
   return (
     <div className="fc-switch" role="navigation" aria-label="Project pages">
-      {links.slice(0, 3)}
-      <span aria-current="page">Filters</span>
-      {links.slice(3)}
+      {PROJECT_TABS.map(tab => tab.href === '/dashboard/filters'
+        ? <span key={tab.href} aria-current="page">{tab.label}</span>
+        : <Link key={tab.href} href={tab.href + search} prefetch={false}>{tab.label}</Link>)}
     </div>
   )
 }
@@ -582,6 +568,36 @@ function FilterSession(p: DashboardSource) {
     say(problems.join(' '))
     close()
   }
+  function printRows() {
+    say('')
+    const cols = grid.cols.filter(c => c.key !== 'name' && c.key !== 'code')
+    const path: string[] = []
+    const rows = result.groups.flatMap(g => {
+      const depth = 'depth' in g && typeof g.depth === 'number' ? g.depth : 0
+      path.length = depth
+      path.push([g.label, g.name].filter(Boolean).join(' · '))
+      const band = path.filter(Boolean).join(' / ')
+      return g.rows.map((r,i) => {
+        const cells = grid.cells.get(r.id)
+        return {
+          item: [r.code,r.name].filter(Boolean).join(' · '),
+          band: i ? '' : band,
+          span: tabular ? undefined : r,
+          values: cols.map(c => {
+            const v = cells?.[c.key]
+            return typeof v === 'number' && c.kind === 'percent' ? v + '%' : v
+          })
+        }
+      })
+    })
+    printSelection({
+      title: 'Filters · ' + result.title,
+      meta: [data.projectTitle, data.versionLabel || p.version.fileName, 'Data date ' + pretty(data.dataDate, true),
+        grid.allProject ? '' : modes[mode], grid.planned ? [grid.range.ref,grid.range.from,grid.range.to].join(' · ') : '',
+        result.desc,result.notice,tabular ? 'Table' : 'Gantt · Bars show date spans without dependency arrows'],
+      columns: cols.map(c => c.label), rows
+    },say)
+  }
   function download(format: 'csv' | 'xlsx') {
     try {
       const { columns, rows } = groupedExport(result, grid.cells, grid.cols, grid.activeOrder)
@@ -685,6 +701,8 @@ function FilterSession(p: DashboardSource) {
             <Bookmark size={16} />
             Save filter
           </button>
+          <button type="button" className="flx-btn" disabled={!result.count || ready !== s} onClick={printRows}
+            title="Print every filtered row, including collapsed groups">Print / PDF</button>
           <button className="flx-btn" disabled={!result.count || ready !== s} onClick={() => download('csv')}>
             Export CSV
           </button>

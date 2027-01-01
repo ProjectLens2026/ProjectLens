@@ -1,0 +1,19 @@
+.lp.lp-entry{display:flex;flex-direction:column;gap:28px;align-items:center;justify-content:center;background:#f5f8fd;padding:44px 20px}
+.lp-entry section{max-width:430px;width:100%;background:white;border:1px solid var(--rule);padding:clamp(23px,4vw,37px);border-radius:16px;box-shadow:0 9px 40px #192f570e}
+.lp-entry h1{font-size:27px;line-height:1.2;letter-spacing:-.04em;margin:0 0 8px}
+.lp-entry p{font-size:15px;color:var(--body)}
+.lp-entry-intro{margin-bottom:23px}
+.lp-entry label{display:block;margin-top:16px;font-size:14px;font-weight:650}
+.lp-entry input{font-size:16px;width:100%;border:1px solid #b6c3d6;border-radius:7px;font-weight:400;padding:10px 12px;margin-top:5px}
+.lp-password{position:relative;display:block}
+.lp-password input{padding-right:46px}
+.lp-password button{position:absolute;top:5px;bottom:0;right:0;width:44px;display:grid;place-items:center}
+.lp-entry small{display:block;color:var(--body);margin-top:6px}
+.lp-entry :is(form,.lp-entry-switch) a,.lp-entry a.lp-entry-sample{display:inline-flex;align-items:center;gap:6px;color:var(--brand);font-size:14px;font-weight:650}
+.lp-entry form a{margin-top:8px}
+.lp-entry a:hover:not(.lp-btn,.lp-brand){text-decoration:underline}
+.lp-entry .lp-btn{width:100%;gap:10px;margin-top:22px}
+.lp-entry .lp-btn:disabled{opacity:.65}
+.lp-entry .lp-btn svg{color:inherit!important}
+.lp-entry-switch{border-top:1px solid var(--rule);margin-top:22px;padding-top:18px;text-align:center;font-size:14px}
+.lp-entry p.lp-entry-error{background:#fff2f0;color:#a32126;padding:10px 14px;margin-top:16px;border-radius:7px}

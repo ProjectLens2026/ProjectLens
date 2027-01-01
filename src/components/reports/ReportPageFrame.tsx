@@ -11,7 +11,7 @@ export default function ReportPageFrame({ children }: { children: React.ReactNod
             ‹ Reports
           </Link>
         </div>
-        {children}
+        <div data-cpm-report-body>{children}</div>
       </div>
     </div>
   )

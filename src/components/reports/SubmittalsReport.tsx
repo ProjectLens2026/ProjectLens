@@ -76,7 +76,7 @@ export default function SubmittalsReport(p: SubmittalsReportProps) {
         </span>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6" style={{breakInside:'auto',overflowWrap:'anywhere'}}>
         <ReportHeader
           title="Submittals Report"
           reportNo={p.reportNo}
@@ -157,19 +157,20 @@ export default function SubmittalsReport(p: SubmittalsReportProps) {
               </>
             )}
 
-            {/* Safe submittals (compact) */}
+            {/* Safe submittals */}
             {subActive.length - subAtRisk.length > 0 && (
               <>
                 <SubLabel>Safe · healthy float</SubLabel>
                 <SubmittalTable rows={subActive.filter(s => {
                   const f = parseFloat(s.total_float_hr_cnt || '0') / 8
                   return !isNaN(f) && f > 14
-                }).slice(0, 15)} />
-                {subActive.length - subAtRisk.length > 15 && (
-                  <div className="text-[9px] text-slate-400 italic mb-3">
-                    Showing first 15 of {subActive.length - subAtRisk.length} safe submittals.
-                  </div>
-                )}
+                })} />
+              </>
+            )}
+            {subCompleted.length > 0 && (
+              <>
+                <SubLabel>Completed submittals</SubLabel>
+                <SubmittalTable rows={subCompleted} />
               </>
             )}
           </>
@@ -273,7 +274,7 @@ function SubmittalTable({ rows }: { rows: any[] }) {
           return (
             <tr key={i} className="border-b border-slate-100 print:break-inside-avoid">
               <td className="py-1.5 px-2 font-mono font-bold" style={{ color: COLORS.ink }}>{s.task_code || '—'}</td>
-              <td className="py-1.5 px-2 text-slate-700">{trunc(s.task_name, 50)}</td>
+              <td className="py-1.5 px-2 text-slate-700">{s.task_name || '—'}</td>
               <td className="py-1.5 px-2 text-right font-mono font-bold" style={{ color: floatColor }}>{Math.round(float)}d</td>
               <td className="py-1.5 px-2 font-mono text-slate-600">{shortDate(s.early_start_date || s.target_start_date)}</td>
               <td className="py-1.5 px-2 font-mono text-slate-600">{shortDate(s.early_end_date || s.target_end_date)}</td>
@@ -286,10 +287,6 @@ function SubmittalTable({ rows }: { rows: any[] }) {
   )
 }
 
-function trunc(s: string | undefined, max: number): string {
-  if (!s) return '—'
-  return s.length > max ? s.slice(0, max - 1) + '…' : s
-}
 function shortDate(d?: any): string {
   if (!d) return '—'
   try {

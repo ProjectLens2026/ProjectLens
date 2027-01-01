@@ -1,8 +1,9 @@
+import { denyNonMember } from '@/lib/starterServer'
 // =============================================================================
 // POST /api/notify-signup
 // =============================================================================
 // Called by the client after ensureUserHasOrg() creates a new organization.
-// Sends a "new signup" email to the ControlLens owners.
+// Sends a "new signup" email to the CPMreview owners.
 //
 // Auth model:
 //   - Caller must be authenticated (Supabase session cookie)
@@ -47,6 +48,8 @@ function getUserClient() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await denyNonMember()
+  if (denied) return denied
   try {
     // 1) Verify caller is authenticated
     const userClient = getUserClient()
@@ -95,8 +98,8 @@ export async function POST(req: NextRequest) {
       : 'not set'
 
     const { html, text } = notificationTemplate({
-      headline: 'New ControlLens signup',
-      intro: `${userName} just created an account and started a 15-day free trial.`,
+      headline: 'New CPMreview workspace',
+      intro: `${userName} just created a company workspace.`,
       rows: [
         { label: 'Name', value: userName },
         { label: 'Email', value: user.email || '(no email)' },
@@ -107,11 +110,11 @@ export async function POST(req: NextRequest) {
       ],
       ctaText: 'View in Supabase',
       ctaUrl: `https://supabase.com/dashboard/project/khqwfeaubmnlndqltniw/editor`,
-      footer: 'Reach out within 24 hours to welcome them and learn what they\'re hoping to use ControlLens for.',
+      footer: 'Reach out within 24 hours to welcome them and learn what they\'re hoping to use CPMreview for.',
     })
 
     await sendOwnerNotification({
-      subject: `[ControlLens] New signup: ${user.email || userName}`,
+      subject: `[CPMreview] New workspace for ${user.email || userName}`,
       html,
       text,
     })

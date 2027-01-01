@@ -6,7 +6,7 @@ import {downloadOverviewXlsx,type ExcelSheet} from '@/lib/overviewXlsx'
 const input='border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white'
 const headers=['Activity ID','Name','Type','Status','Start','Finish','Float (days)','Hours per day','Date basis','Calendar ID','Constraint','Secondary constraint','P6 float path','Path order']
 const row=(t:any,calendars:Record<string,any>,hours?:number)=>[t.task_code||t.task_id,t.task_name||'',t.task_type||'',t.status_code||'',displayScheduleDate(displayActivityDates(t).start),displayScheduleDate(displayActivityDates(t).finish),floatDays(t,calendars,hours),hours??calendars[t.clndr_id]?.day_hr_cnt??'',displayActivityDates(t).basis,t.clndr_id||'',t.cstr_type||'',t.cstr_type2||'',t.float_path||'',t.float_path_order||'']
-export default function TraceLogicPanel({analysis,milestoneMode=false}:{analysis:any;milestoneMode?:boolean}) {
+export default function TraceLogicPanel({analysis,milestoneMode=false,printing=false}:{analysis:any;milestoneMode?:boolean;printing?:boolean}) {
  const [root,setRoot]=useState(''),[query,setQuery]=useState(''),[type,setType]=useState(milestoneMode?'finish':'all'),[constraint,setConstraint]=useState(''),[page,setPage]=useState(0)
  const [direction,setDirection]=useState('pred'),[depth,setDepth]=useState(1),[mode,setMode]=useState(milestoneMode?'paths':'trace'),[error,setError]=useState('')
  const [pathCount,setPathCount]=useState(5),[dayBasis,setDayBasis]=useState('calendar'),[customHours,setCustomHours]=useState(8)
@@ -39,9 +39,44 @@ export default function TraceLogicPanel({analysis,milestoneMode=false}:{analysis
   downloadOverviewXlsx(sheets,`CPMReview_${name(root)}_${mode}.xlsx`)
  }catch(e){setError(e instanceof Error?e.message:'Export failed')}}
  if(!analysis?.traceTasks||!Array.isArray(analysis?.traceRelationships))return <div className="p-6 bg-amber-50 rounded-xl">This saved analysis lacks network data. Re-analyze the source XER to enable tracing.</div>
+ function printScope() {
+  const selected = tasks[root]
+  const lists = !selected ? [{label:'Matching activities',items:matches}] :
+   mode==='trace' ? [{label:'Traced activities',items:scopedTasks}] :
+   exportChoices.map(p=>({label:p.label+' · '+p.boundary,items:p.ids.map(id=>tasks[id]||{task_code:name(id),task_name:'External or unresolved endpoint'})}))
+  return <section className="text-xs space-y-2">
+   <style>{`#__print_root .trace-table th, #__print_root .trace-table td {border-bottom:1px solid #cbd5e1;text-align:left;padding:4px;font-size:9pt}
+     #__print_root .trace-table th {background:#edf2f7}`}</style>
+   {selected ? <>
+    <h3 className="font-semibold">{name(root)} · {selected.task_name}</h3>
+    <p>{direction==='pred'?'Backward':direction==='succ'?'Forward':'Both directions'} · {mode==='trace' ? (depth ? depth+' level'+(depth===1?'':'s') : 'Full chain') : exportAll ? 'All requested paths' : 'Selected path'}</p>
+    <p>Recorded relationships only. Connected paths do not establish critical ranking.</p>
+    {network.cycle && <p>The displayed network contains a cycle.</p>}
+    {!!network.unresolved && <p>{network.unresolved} relationships have unresolved endpoints.</p>}
+    {(paths?.truncated||forwardPaths?.truncated||(mode==='source'&&sourcePaths.length>visibleSourcePaths.length)) && <p>The path request or traversal limit excludes additional paths.</p>}
+   </> : <p>{[query && 'Search “'+query+'”', 'Type · '+type, 'Constraint · '+(constraint||'all')].filter(Boolean).join(' · ')}</p>}
+   <p>Float in working days using {hoursPerDay ? hoursPerDay+' hours per day' : 'each activity calendar'}. A dash indicates unavailable data.</p>
+   {!lists.length && <p>No path data for this selection.</p>}
+   {lists.map(({label,items},index)=><div key={index}>
+    <h4 className="font-semibold">{label} · {items.length}</h4>
+    <table className="trace-table"><thead><tr>
+     {['Activity ID','Activity name','Start','Finish','Float'].map((h,i)=><th key={h} style={{width:['17%','41%','16%','16%','10%'][i]}}>{h}</th>)}
+    </tr></thead><tbody>{items.map((t,i)=>{
+     const cells=row(t,calendars,hoursPerDay)
+     return <tr key={i}>{[0,1,4,5,6].map(j=><td key={j}>{cells[j]??'—'}</td>)}</tr>
+    })}</tbody></table>
+   </div>)}
+   {selected && <div><h4 className="font-semibold">Recorded relationships in scope · {scopedLinks.length}</h4>
+    {!!scopedLinks.length && <table className="trace-table"><thead><tr><th>Predecessor</th><th>Successor</th><th>Type</th><th>Lag (hours)</th></tr></thead>
+     <tbody>{scopedLinks.map((r,i)=><tr key={i}><td>{name(r.pred_task_id)}</td><td>{name(r.task_id)}</td><td>{r.pred_type||'—'}</td><td>{r.lag_hr_cnt??'—'}</td></tr>)}</tbody>
+    </table>}
+   </div>}
+  </section>
+ }
  return <div className="space-y-5">
-  <div className="bg-slate-900 text-white rounded-xl p-5"><h3 className="text-xl font-bold">{milestoneMode?'Phase / Finish Milestone Paths':'Logic Trace'}</h3><p className="mt-2 text-sm text-slate-300">{milestoneMode?'Select a finish milestone to inspect its incoming paths and downstream dependencies.':'Select any XER activity to inspect recorded predecessor and successor relationships.'}</p></div>
-  <div className="grid lg:grid-cols-[320px_minmax(0,1fr)] gap-5">
+  {printing && printScope()}
+  <div className="no-print bg-slate-900 text-white rounded-xl p-5"><h3 className="text-xl font-bold">{milestoneMode?'Phase / Finish Milestone Paths':'Logic Trace'}</h3><p className="mt-2 text-sm text-slate-300">{milestoneMode?'Select a finish milestone to inspect its incoming paths and downstream dependencies.':'Select any XER activity to inspect recorded predecessor and successor relationships.'}</p></div>
+  <div className="no-print grid lg:grid-cols-[320px_minmax(0,1fr)] gap-5">
    <section className="border rounded-xl bg-slate-50 p-4 space-y-3">
     <label className="block text-sm font-semibold">Find activity<input className={`${input} w-full mt-2`} value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}} placeholder="Activity ID or name"/></label>
     {!milestoneMode&&<label className="block text-sm">Activity type<select className={`${input} w-full`} value={type} onChange={e=>{setType(e.target.value);setPage(0)}}><option value="all">All activities</option><option value="milestones">All milestones</option><option value="start">Start milestones</option><option value="finish">Finish milestones</option></select></label>}

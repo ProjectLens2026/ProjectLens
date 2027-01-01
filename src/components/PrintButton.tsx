@@ -10,11 +10,20 @@
 // PDF flow — no server-side PDF rendering required.
 // =============================================================================
 
+import {printReport} from '@/lib/printReport'
+function printCurrentReport(){
+  const target = document.querySelector<HTMLElement>('[data-cpm-report-body]') || document.querySelector<HTMLElement>('.app-main')
+  if (!target) {window.print();return}
+  const before=target.id
+  if(!before)target.id='cpm-current-report'
+  try{printReport(target.id,{title:'CPMreview - '+(target.querySelector('h1')?.textContent || 'Project report'),footerLabel:'CPMreview'})}
+  finally{if(!before)target.removeAttribute('id')}
+}
 export default function PrintButton({ label = 'Print / Save as PDF' }: { label?: string }) {
   return (
     <button
       type="button"
-      onClick={() => window.print()}
+      onClick={printCurrentReport}
       className="inline-flex items-center gap-1.5 text-[12px] font-bold px-3 py-2 rounded-lg transition-colors print:hidden"
       style={{ background: '#13202e', color: '#ffffff' }}
       title="Print or save as PDF"

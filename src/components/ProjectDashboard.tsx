@@ -1,4 +1,6 @@
 'use client'
+import {Printer} from 'lucide-react'
+import {printProjectSheet} from '@/lib/printProjectSheet'
 
 import {useMemo,useState,useEffect} from 'react'
 import {useSearchParams, useRouter} from 'next/navigation'
@@ -51,6 +53,11 @@ function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
   const myCount=savedActions.filter(a=>a?.note&&userSaveToday(a,today,p.actor?.id)).length
   const [reference,setRef]=useState<CompareKey>()
   const [actionId,openAction]=useState(''),[actionsView,reveal]=useState(0)
+  const focusPanel=useSearchParams().get('focus')
+  useEffect(()=>{
+    if(focusPanel==='actions')reveal(n=>n+1)
+    if(focusPanel==='alerts')document.getElementById('milestone-alerts')?.scrollIntoView({block:'center'})
+  },[focusPanel])
   function goToAction(key:string){openAction(key);trace([key])}
   const [milestoneGroup,setGroup]=useState('')
   useEffect(()=>{
@@ -104,6 +111,35 @@ function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
   const priority=dated.filter(r=>!!r.target)
   const visibleMilestones=(priority.length?priority:dated).slice(0,3)
   const pct=scoped.length?(completed.length/scoped.length*100).toFixed(1)+'%':'—'
+  function printDashboard(){
+    const projectName=project.projectId||project.name
+    const comparison=ready?[
+      fmt(stats.later.length)+' later',fmt(stats.earlier.length)+' earlier',fmt(stats.same.length)+' unchanged',
+      fmt(stats.added.length)+' added',!section&&fmt(removed.length)+' removed',fmt(stats.excluded.length)+' to verify'
+    ].filter(Boolean).join(' · '):'No comparison data available.'
+    printProjectSheet({
+      project:projectName,title:'Project dashboard',
+      context:['Schedule · '+title(version),[caption,phase||'All groups',index.labels.get(section)||'All sections'].join(' · '),
+        ageLabel(dd,today),rule.label+info],
+      sections:[
+        {heading:'Progress and schedule indicators',entries:[
+          {title:pct+' complete · '+fmt(completed.length)+' of '+fmt(scoped.length)+' activities'},
+          ...tiles.map(t=>({title:t.name+' · '+(t.unknown?'Data unavailable':fmt(t.items.length)),meta:t.unknown?'':t.hint})),
+          {title:'Schedule trend · '+title(compare),text:comparison},
+        ]},
+        {heading:'Key milestones · '+(phase||milestoneGroup||'All groups'),entries:visibleMilestones.map(r=>({
+          title:r.code+' · '+r.t.task_name,meta:[r.phase,date(r.event),ready&&changeLabel(r[ref].deltaEvent)].filter(Boolean).join(' · ')
+        })),empty:'No dated open milestones.'},
+        {heading:'Seven-day lookahead',entries:next.map(d=>({title:date(d.date)+' · '+fmt(d.starts)+' starts · '+fmt(d.finishes)+' finishes · '+fmt(d.criticalEnds.length)+' critical finishes'}))},
+        {heading:'Critical starts and finishes · '+caption,entries:focus.map(r=>({
+          title:r.code+' · '+r.t.task_name,meta:[r.phase,r.status,'Start '+date(r.start),'Finish '+date(r.finish),
+            r.tf===null?'Float unavailable':'Float '+(r.tf===0&&Number(r.t.total_float_hr_cnt)?r.t.total_float_hr_cnt+' h':r.tf+' working days')].filter(Boolean).join(' · ')
+        })),empty:noCriticalData?'Criticality data unavailable.':'No critical starts or finishes in the selected period.'},
+        {heading:'Open critical activities by section',entries:summary.groups.map(g=>({title:g.name,meta:fmt(g.all.length)+' overall · '+fmt(g.period.length)+' in selected period'})),
+          empty:noCriticalData?'Criticality data unavailable.':'No critical activities in this scope.'},
+      ],
+    })
+  }
   const overview=<section className="pd-summary" aria-label="Progress and key milestones">
     <button className="pd-complete" onClick={()=>select('Completed activities',completed,'Each completed activity counts once, including milestones.')}>
       <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
@@ -136,6 +172,7 @@ function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
       <div><h1>Project dashboard</h1><div className="pd-heading"><span>{caption}</span>
         <span className={today!==dd?'pd-age':''}><Clock3 size={14}/>{ageLabel(dd,today)}</span></div></div>
       <div className="pd-options">
+        <button type="button" className="pd-actions-jump" onClick={printDashboard} title="Print a summary of this dashboard and all critical starts and finishes in the selected period"><Printer size={16}/>Print / PDF</button>
         <button className="pd-actions-jump" onClick={p.openBrief}><ClipboardList size={16}/>Meeting brief</button>
         <button className="pd-actions-jump" onClick={()=>reveal(n=>n+1)}>
           <ListChecks size={16}/>Team actions <b>{myCount?fmt(myCount)+' mine today':fmt(savedActions.length)}</b>
@@ -164,7 +201,7 @@ function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
     {overview}
     <DashboardMilestoneAlerts version={version} scoped={scoped} rows={rows} today={today} project={project} base={base} prior={prior}
       critical={rule.check} rule={rule.label} open={show} follow={goToAction} canEdit={p.canEdit}/>
-    <TeamActions key={actionsView} project={project} rows={rows} userId={p.actor?.id} reveal={actionsView} onOpen={goToAction}/>
+    <TeamActions schedule={title(version)} key={actionsView} project={project} rows={rows} userId={p.actor?.id} reveal={actionsView} onOpen={goToAction}/>
     <div className="pd-grid">
       <CriticalEvents key={[start,end,phase,section,version.id].join('|')} rows={focus} start={start} end={end}
         today={period==='today'} caption={caption} source={label(version)} dd={dd} rule={rule.label}
@@ -201,7 +238,7 @@ function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
     <div className="pd-foot">
       {stats.latest&&<button onClick={()=>show(stats.latest!)}>Last milestone · {stats.latest.t.task_name} · {date(stats.latest.event)} {ready&&changeLabel(stats.latest[ref].deltaEvent)} {arrow}</button>}
       <span>Activity spans include nonworking dates. Float is in working days. Trends use finish dates or start milestones.</span>
-      <Link href="/dashboard/approval">QC &amp; decisions {arrow}</Link>
+      <Link href="/dashboard/approval">Schedule Check {arrow}</Link>
     </div>
     {list&&<DashboardList key={panelKey} selection={list} reference={ref} hasReference={ready} onClose={()=>setList(null)} onPick={key=>trace([key])}/>}
     {current&&<TrackerActivityPanel key={id(current)} row={current} tree={tree} byId={byId} plan={plan} project={project} version={version}

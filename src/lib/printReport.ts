@@ -1,13 +1,13 @@
 // =============================================================================
 // src/lib/printReport.ts
 // =============================================================================
-// One shared print path for every ControlLens report. Instead of window.print()
+// One shared print path for every CPMreview report. Instead of window.print()
 // (which inherits the app shell, the tangled global @media print rules, and the
 // browser's own header/URL banner), this renders ONLY the report node into a
 // clean isolated document and prints that.
 //
 // Result, identical for every report that uses it:
-//   • no browser "ControlLens — …/URL" header banner
+//   • no browser "CPMreview — …/URL" header banner
 //   • no app sidebar / toolbar / shell interference
 //   • no blank first page
 //   • our own footer with page numbers (kept), no URL/date browser line
@@ -51,7 +51,7 @@ export function printReport(areaId: string, opts: PrintOptions = {}): void {
   const footerCss = pageNumbers
     ? `@page { size: Letter portrait; margin: 0.48in 0.52in 0.58in 0.52in; }
        @page { @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #9ca3af; } }
-       ${footerLabel ? `@page { @bottom-left { content: ${JSON.stringify(footerLabel)}; font-size: 8pt; color: #9ca3af; } }` : ''}`
+       ${footerLabel ? `@page { @bottom-left { content: ${JSON.stringify(footerLabel).replace(/</g,'\\\\3c ')}; font-size: 8pt; color: #9ca3af; } }` : ''}`
     : `@page { size: Letter portrait; margin: 0.5in; }`
 
   const printCss = `
@@ -67,9 +67,25 @@ export function printReport(areaId: string, opts: PrintOptions = {}): void {
     table { width: 100% !important; max-width: 100% !important; table-layout: fixed !important; border-collapse: collapse !important; }
     td, th, div, span { overflow-wrap: anywhere; word-break: normal; }
     img, svg { max-width: 100% !important; }
+    #__print_root .truncate { white-space:normal!important; overflow:visible!important }
+    #__print_root thead{display:table-header-group}
+    #__print_root tr{break-inside:avoid}
+    #__print_root [class*="overflow-"] {overflow:visible!important;height:auto!important;max-height:none!important}
+    #__print_root table {min-width:0!important}
+    #__print_root table td,#__print_root table th{white-space:normal!important}
+    #__print_root > .cqa-paper {font:10pt/1.35 Arial,sans-serif}
+    #__print_root > .cqa-paper section {break-inside:avoid-page}
+    #__print_root .cqa-rec {padding:8px 12px;margin:8px 0}
+    #__print_root .cqa-paper h3 {font-size:12pt}
     ${footerCss}
   `
 
+  // Keep report-specific CSS and avoid printing interactive controls.
+  const copy = source.cloneNode(true) as HTMLElement
+  copy.removeAttribute('hidden')
+  copy.querySelectorAll('script,iframe,object,embed,.no-print,[data-no-print]').forEach(n => n.remove())
+  copy.querySelectorAll('img').forEach(img=>{ img.loading='eager' })
+  copy.querySelectorAll('details').forEach(d=>{ d.open=true })
   // Build the isolated document.
   const html = `<!doctype html>
 <html>
@@ -81,7 +97,7 @@ ${headStyles}
 <style>${printCss}</style>
 </head>
 <body>
-<div id="__print_root">${source.innerHTML}</div>
+<div id="__print_root">${copy.outerHTML}</div>
 </body>
 </html>`
 
@@ -92,10 +108,10 @@ ${headStyles}
   const iframe = document.createElement('iframe')
   iframe.setAttribute('aria-hidden', 'true')
   iframe.style.position = 'fixed'
-  iframe.style.right = '0'
+  iframe.style.left = '-12000px'
   iframe.style.bottom = '0'
-  iframe.style.width = '0'
-  iframe.style.height = '0'
+  iframe.style.width = '816px'
+  iframe.style.height = '1056px'
   iframe.style.border = '0'
 
   const cleanup = () => {
@@ -105,6 +121,7 @@ ${headStyles}
   }
 
   iframe.onload = () => {
+    iframe.onload=null
     const win = iframe.contentWindow
     const doc = win?.document
     if (!win || !doc) {
@@ -114,10 +131,13 @@ ${headStyles}
 
     const doPrint = () => {
       try {
+        win.addEventListener('afterprint', cleanup, {once:true})
         win.focus()
         win.print()
-      } finally {
+        setTimeout(cleanup,300000)
+      } catch {
         cleanup()
+        window.alert('The print dialog could not open. Allow printing in this browser and try again.')
       }
     }
 

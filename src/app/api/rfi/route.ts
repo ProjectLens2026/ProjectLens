@@ -1,9 +1,12 @@
+import { denyNonMember } from '@/lib/starterServer'
 import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
 
 export async function POST(req: NextRequest) {
+  const denied = await denyNonMember()
+  if (denied) return denied
   try {
     const formData = await req.formData()
     const file = formData.get('file') as File | null

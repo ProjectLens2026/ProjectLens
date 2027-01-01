@@ -1,3 +1,4 @@
+import { denyNonMember } from '@/lib/starterServer'
 import type {NextRequest} from 'next/server'
 import {authenticate,authorize,clear,connect,createMeeting,credential,json,MeetingError,originFor,problem,settings,type Provider} from '@/lib/meetingServer'
 
@@ -5,6 +6,8 @@ export const runtime='nodejs'
 export const dynamic='force-dynamic'
 
 export async function GET(req:NextRequest){
+  const denied = await denyNonMember()
+  if (denied) return denied
   try{
     const {user}=await authenticate()
     const status=(provider:Provider)=>{
@@ -16,6 +19,8 @@ export async function GET(req:NextRequest){
 }
 
 export async function POST(req:NextRequest){
+  const denied = await denyNonMember()
+  if (denied) return denied
   try{
     const origin=originFor(req)
     if(!origin||origin!==req.headers.get('origin'))throw new MeetingError('Meeting links require the configured CPMreview site.',403)

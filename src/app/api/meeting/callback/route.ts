@@ -1,3 +1,4 @@
+import { denyNonMember } from '@/lib/starterServer'
 import {randomBytes} from 'node:crypto'
 import {NextResponse,type NextRequest} from 'next/server'
 import {authenticate,exchange,MeetingError,originFor,privateHeaders,settings} from '@/lib/meetingServer'
@@ -19,6 +20,8 @@ function finish(origin:string,error?:string){
     'Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; frame-ancestors 'none'; base-uri 'none'"}})
 }
 export async function GET(req:NextRequest){
+  const denied = await denyNonMember()
+  if (denied) return denied
   const origin=originFor(req)
   if(!origin)return new NextResponse('Meeting callback site is not configured.',{status:400,headers:privateHeaders})
   try{

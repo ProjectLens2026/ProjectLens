@@ -1,20 +1,73 @@
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ts=require('typescript')
-const root=path.resolve(__dirname,'..'),file=path.join(root,'src/app/dashboard/approval/page.tsx'),source=fs.readFileSync(file,'utf8')
-const parsed=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX)
-assert.equal(parsed.parseDiagnostics.length,0,'Current review page must parse')
-assert.equal((source.match(/<PhaseMilestoneReview\b/g)||[]).length,1,'Selectors are rendered once on the main review page')
-assert.ok(source.includes('findings={phaseReviewFindings(result, reviewFindingSourceKey)}'))
-assert.ok(source.includes('setPhaseContractMilestones(p?.contractDates?.contractMilestones || [])'))
-assert.ok(source.includes('contractMilestones={phaseContractMilestones}'),'Contract milestones survive the source-only scoring projection')
-assert.ok(!source.includes("activeTab === 'comments'"),'Current page has no old tab dependency')
-assert.ok(source.includes('<PhasePathOverview review={result?.planningReview} />')&&source.includes('<CommentRegisterPanel'),'Current overview and register retained')
-assert.ok(source.includes('flex flex-col flex-1 min-h-0 min-w-0')&&source.includes('flex-1 min-h-0 overflow-y-auto'))
-if(process.env.CPM_ORIGINAL_PAGE){
- const original=fs.readFileSync(process.env.CPM_ORIGINAL_PAGE,'utf8'),before=ts.createSourceFile('original.tsx',original,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX)
- const functions=p=>new Map(p.statements.filter(ts.isFunctionDeclaration).filter(n=>n.name).map(n=>[n.name.text,n.getText(p)]))
- const a=functions(before),b=functions(parsed)
- for(const [name,text] of a)if(!['ApprovalReadinessPage','Shell'].includes(name))assert.equal(b.get(name),text,`Existing function preserved: ${name}`)
- const register=original.match(/      <CommentRegisterPanel\b[\s\S]*?\/>/)[0]
- assert.ok(source.includes(register),'All original register props are preserved exactly')
+const assert = require('node:assert/strict')
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript')
+const React = require('react'), {renderToStaticMarkup:render} = require('react-dom/server')
+const read = file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')
+const source = read('src/app/dashboard/approval/page.tsx')
+assert.match(source,/<ScheduleCheck\b/)
+assert.doesNotMatch(source,/VersionDecisionPanel|CommentRegisterPanel|SchedulerReportWriter/)
+assert.match(read('src/app/dashboard/reports/writer/page.tsx'),/<SchedulerReportWriter\b/)
+assert.match(read('src/app/dashboard/reports/page.tsx'),/reports\/writer/)
+const jsx = read('src/components/ScheduleCheck.tsx')
+const compiled = ts.transpileModule(jsx,{reportDiagnostics:true,compilerOptions:{
+  target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}})
+assert.deepEqual(compiled.diagnostics,[])
+const code = {}
+vm.runInNewContext(compiled.outputText,{exports:code, require(id) {
+  if(['react','react/jsx-runtime','lucide-react'].includes(id)) return require(id)
+  if(id==='next/link'||id.startsWith('./')||id.startsWith('@/lib')) return {}
+  throw Error(id)
+}})
+const row={key:'a',id:'1',code:'S-01',name:'Install supports',group:'logic',section:'Construction',
+  title:'Missing links',evidence:'No incoming relationship.',basis:'Current file',why:'A start may move.',
+  suggestion:'Verify the release before installation.',links:[{code:'R-11',name:'Site release',label:'Earlier file'}]}
+const props={rows:[row],tasks:new Map([['1',{early_start_date:'2027-01-04'}]]),reference:'BL · 2026-11-02',
+  a:{traceRelationships:[{}]},metrics:[],base:true,title:'Tower · Update · 2026-12-18'}
+for (const report of [true,false]) {
+  const text=render(React.createElement(code.AdviceView,{...props,report}))
+  for(const value of ['Print / Save PDF','Install supports','Site release','2027-01-04','CPMreview recommends',row.evidence,row.why,row.suggestion]){
+    assert.ok(text.includes(value),value)
+  }
+  assert.doesNotMatch(text,/register|comment|reject|approval|approve|<textarea/i)
+  if(report)for(const value of ['id="cqa-print"',props.title,props.reference]) assert.ok(text.includes(value),value)
 }
-console.log('PASS: supplied current page, selectors rendered once, planning comments and contract mappings connected, existing functions/register preserved, scroll layout and TSX syntax')
+assert.match(render(React.createElement(code.AdviceView,{...props,rows:[],a:{}})),/no usable links/)
+console.log('PASS: selected schedule, recommendation evidence, missing data warning, report print area, and separate writer.')
+
+// Double-check each project print destination. The reports hub must never
+// select a default project just to fill an empty dashboard.
+const viewProject={id:'project-1',projectId:'Test project',versions:[]}
+const version={id:'ver-2',fileName:'Schedule B.xer',analysisState:'loaded',analysis:{traceTasks:{a:{task_id:'a'}}}}
+viewProject.versions=[version]
+const state={ready:true,project:viewProject,version}
+const modules={
+  'next/link':{default:({href,children})=>React.createElement('a',{href},children)},
+  'next/navigation':{usePathname:()=>'/dashboard/reports/risks'},
+  '@/components/useProjectWorkspace':{useProjectWorkspace:()=>state},
+  './useProjectWorkspace':{useProjectWorkspace:()=>state},
+  '@/lib/projectStore':{loadVersionAnalysis(){throw Error('Unexpected server load during rendering')}},
+  '@/lib/reports':{fmtReportDate:s=>s},
+  '@/lib/versionBrowser':{scheduleDataDate:()=> '2027-01-01'}
+}
+function loadView(file){
+ const props={}
+ const result=ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}})
+ vm.runInNewContext(result.outputText,{exports:props,require:id=>modules[id]||require(id)})
+ return props.default
+}
+const Reports=loadView('src/app/dashboard/reports/page.tsx')
+const markup=render(React.createElement(Reports))
+for(const value of ['Print &amp; Save PDF','Project Tracker','Meeting brief','Team actions','Milestone alerts',version.fileName])assert.ok(markup.includes(value),value)
+const links=Array.from(markup.matchAll(/href="(\/dashboard[^"?]*)[^"]*"/g),m=>m[1])
+assert.ok(links.length>=25)
+for(const route of links)assert.ok(fs.existsSync(path.resolve(__dirname,'../src/app'+route+'/page.tsx')),route)
+const Gate=loadView('src/components/ReportVersion.tsx')
+const frame=()=>render(React.createElement(Gate,null,'Full data'))
+assert.match(frame(),/Full data/)
+for(const status of ['unavailable','summary','loading','error']){
+ version.analysisState=status
+ assert.doesNotMatch(frame(),/Full data/)
+}
+version.analysisState='loaded'
+version.archivedAt='2026-12-31'
+assert.doesNotMatch(frame(),/Full data/)
+console.log('PASS: print links and schedule availability checks.')

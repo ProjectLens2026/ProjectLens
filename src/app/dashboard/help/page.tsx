@@ -3,8 +3,9 @@ import Link from 'next/link'
 import { HELP_FAQS } from '@/lib/helpKnowledge'
 
 const FEATURES = [
-  ['Overview', '/dashboard', 'See the selected version’s schedule position, key dates and management concerns.'],
-  ['Review Schedule', '/dashboard/approval', 'Review numbered comments, narrative, changes since the prior version and supporting evidence.'],
+  ['Dashboard', '/dashboard/overview', 'See the selected version’s schedule position, key dates and management concerns.'],
+  ['Schedule Check', '/dashboard/approval', 'Explore recommendations for logic, sequences, float, durations and deliveries.'],
+  ['Changes & Trends', '/dashboard/changes', 'Compare two schedules or follow changes across submissions.'],
   ['Full CPM Analysis', '/dashboard/lens', 'Inspect filters, logic trace, sequence problems, missing ties, long-lead items and field reality.'],
   ['Project Controls', '/dashboard/controls', 'Access project control tools, including Time Impact Analysis.'],
   ['Reports', '/dashboard/reports', 'Choose a concise action report or detailed evidence for review and printing.'],
@@ -26,10 +27,10 @@ export default function HelpPage() {
       </section>
       <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         <h2 className="text-base font-bold text-slate-900">Start with your project, then review a version</h2>
-        <Step n={1} title="Choose your project">Project Setup is temporarily hidden. Schedule dates come from the uploaded file.</Step>
+        <Step n={1} title="Choose your project">Open the project in Portfolio, then choose a version in Versions & uploads.</Step>
         <Step n={2} title="Upload and select a schedule version">Use XER or Microsoft Project XML. Confirm the project, version type and data date.</Step>
-        <Step n={3} title="Review the findings">Choose the review purpose and contractor or owner perspective in Review Schedule. Inspect the numbered comments and CPM evidence.</Step>
-        <Step n={4} title="Check and print the report">Verify the narrative, responses and selected supporting evidence before printing the executive or complete review.</Step>
+        <Step n={3} title="Review the findings">Open Schedule Check to see the evidence for each recommendation. Use Changes & Trends to compare submissions.</Step>
+        <Step n={4} title="Check and print the report">Choose Reports → Print & Save PDF. Open the view you need, check the version and selection, and click Print.</Step>
       </section>
       <section>
         <h2 className="text-base font-bold text-slate-900 mb-3">Where to go</h2>

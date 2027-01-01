@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'CPMreview — Construction Schedule Review',
-  description: 'Construction schedule review, CPM evidence, version comparisons and project controls. Request access to the CPMreview company pilot.',
+  title: 'CPMreview — Construction Schedule Tracking',
+  description: 'Compare construction schedule updates with your baseline, check milestone delays and see upcoming work in Primavera P6 XER or Microsoft Project XML files.',
   icons: {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' },

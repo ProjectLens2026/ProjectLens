@@ -175,7 +175,7 @@ export default function ProjectSchedules(){
        <button type="button" className="versions-open" disabled={navigation.opening} onClick={openSubmission}>
         {v.scheduleType==='fragnet'?'Select fragnet':<>Open tracker <ArrowUpRight size={14} strokeWidth={2.3} aria-hidden="true"/></>}
        </button>
-       <button type="button" className="versions-evaluate" disabled={navigation.opening} onClick={()=>navigation.request(project.id,v.id,'/dashboard/approval')}>Evaluate</button>
+       <button type="button" className="versions-evaluate" disabled={navigation.opening} onClick={()=>navigation.request(project.id,v.id,'/dashboard/approval')}>Schedule Check</button>
        <ScheduleVersionActions key={v.id} version={v} compact onDownload={()=>download(v)} downloadBusy={Boolean(busy)}/>
       </div></td>
      </tr>

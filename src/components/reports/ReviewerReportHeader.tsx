@@ -32,7 +32,7 @@ export default function ReviewerReportHeader({
       <div className="flex items-start justify-between gap-6 border-b-2 border-slate-900 pb-4">
         <div className="min-w-0">
           <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
-            Schedule Control Review
+            CPMreview · Project Controls
           </div>
           <h1 className="mt-1 text-[22px] font-extrabold tracking-tight text-slate-900">{title}</h1>
           <div className="mt-1 text-[12px] text-slate-500">{project.name}</div>

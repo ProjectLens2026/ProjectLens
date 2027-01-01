@@ -1,3 +1,4 @@
+import { denyNonMember } from '@/lib/starterServer'
 // =============================================================================
 // /api/compare — TIA comparison endpoint (Day 10 rewrite for large files)
 //
@@ -61,6 +62,8 @@ async function fetchAndDecode(url: string, label: string): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await denyNonMember()
+  if (denied) return denied
   try {
     const formData = await req.formData()
 

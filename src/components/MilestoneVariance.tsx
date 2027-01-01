@@ -1,5 +1,7 @@
 'use client'
 
+import {printSelection} from '../lib/schedulePrint'
+
 import {Fragment,useMemo,useRef,useState,type CSSProperties} from 'react'
 import {AlertTriangle, CalendarClock, Database, Download, FileSearch, FileSpreadsheet, Flag, Info,
   LayoutGrid, LineChart, List, MessageSquareText, RotateCcw, Search, SlidersHorizontal, Table2} from 'lucide-react'
@@ -85,7 +87,7 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
   const [modal,show]=useState<Modal>(),[detail,setDetail]=useState(''),[queue,setQueue]=useState<string[]>([])
   const [trendFocus,focusTrend]=useState(''),[saving,setSaving]=useState(false),[error,setError]=useState('')
   const [exporting,setExporting]=useState(false),[exportError,failed]=useState('')
-  const busy=useRef(false), trendExport=useRef<HTMLButtonElement>(null)
+  const busy=useRef(false), trendExport=useRef<HTMLButtonElement>(null), trendPrint=useRef<HTMLButtonElement>(null)
   const choice=temporary||settings
   const hasGroups=reg.phases.some(k=>k!=='Project')
   const {selected,columns,eventKeys}=useMemo(()=>resolveSelection(reg,
@@ -155,6 +157,20 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
       reset();close()
     }
   }
+  function printRows(){
+    failed('')
+    if(trend){trendPrint.current?.click();return}
+    printSelection({
+      title:'Milestone Variance · '+(list?'Milestone list':flat?'Selected milestones':'By phase'),
+      meta:[title,scheduleTitle(version),base?'Baseline · '+scheduleTitle(base):'No baseline selected',
+        filters.phase,filters.type,filters.status,checks.find(([key])=>key===filters.cut)?.[1],
+        'Baseline minus selected date in calendar days · Negative means later · A means actual'],
+      first:'Milestone / ID',
+      columns:[...(withPhase?['Phase']:[]),'Type','Baseline','Selected','Variance (cd)','Float (wd)','Status','Review'],
+      rows:found.map(m=>({item:[m.id,m.name,m.kind].join(' · '),
+        values:[...(withPhase?[m.phase]:[]),m.type,date(m.baseline,true),date(m.current,true)+(m.row.complete&&m.current?' A':''),num(variance(m)),m.tf,m.status,m.issue]}))
+    },failed)
+  }
   async function handleExport() {
     if(trend){trendExport.current?.click();return}
     setExporting(true);failed('')
@@ -189,6 +205,7 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
       <div className="actions">
         <button className="btn" id="choose" disabled={!reg.all.length} onClick={()=>show('columns')}><Table2 size={17}/>Choose milestones</button>
         <button className="btn" id="sources" onClick={()=>show('sources')}><Database size={17}/>Data sources</button>
+        <button type="button" className="btn" disabled={exporting||(trend?!trendReady:!found.length)} onClick={printRows} title="Print all filtered milestones">Print / PDF</button>
         <button className="btn primary" id="export" disabled={exporting||(trend?!trendReady:!found.length)} onClick={handleExport}><Download size={17}/>Export Excel</button>
       </div>
     </section>
@@ -254,7 +271,7 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
       </>}
     </section>
     {trend&&<MilestoneTrend key={base?.id||'default'} project={project} version={version} base={base}
-      focusKey={trendFocus} selected={selected} exact={!!eventKeys} exportRef={trendExport} onReady={setTrendReady} onDownload={download}/>}
+      focusKey={trendFocus} selected={selected} exact={!!eventKeys} exportRef={trendExport} printRef={trendPrint} onReady={setTrendReady} onDownload={download}/>}
     {!trend&&<div className="bottomline">Variance = baseline date − P6 date in calendar days. Negative values mean later dates.<span>{title} · {date(dd)}</span></div>}
     {modal==='columns'&&<Choose reg={reg} columns={columns} selected={selected} eventKeys={eventKeys} canEdit={canEdit} saving={saving} error={error} close={close}
       apply={async(next,persist)=>{

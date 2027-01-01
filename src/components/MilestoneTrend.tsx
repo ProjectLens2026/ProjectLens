@@ -1,5 +1,7 @@
 'use client'
 
+import {printSelection} from '../lib/schedulePrint'
+
 import {useEffect,useMemo,useRef,useState,type RefObject} from 'react'
 import {AlertTriangle, ArrowRight, Search, X} from 'lucide-react'
 import {type Project,type ScheduleVersion,loadVersionAnalysis} from '@/lib/projectStore'
@@ -12,7 +14,7 @@ import MilestoneTrendChart from './MilestoneTrendChart'
 
 type Props={
   project:Project;version:ScheduleVersion;base?:ScheduleVersion;selected:Milestone[];focusKey:string;exact:boolean
-  exportRef:RefObject<HTMLButtonElement>;onReady:(ready:boolean)=>void
+  printRef?:RefObject<HTMLButtonElement>;exportRef:RefObject<HTMLButtonElement>;onReady:(ready:boolean)=>void
   onDownload:(blob:Blob,name:string)=>void
 }
 const compact=(s:string)=>s.length<=19?s:s.slice(0,6)+'…'+s.slice(-10)
@@ -138,6 +140,21 @@ export default function MilestoneTrend(p:Props){
   }
   const exportReady=complete&&!!visible.length&&!working
   useEffect(()=>{onReady(exportReady);return ()=>onReady(false)},[exportReady,onReady])
+  function printRows(){
+    if(!exportReady)return
+    setError('')
+    printSelection({
+      title:'Milestone Variance · Trend',
+      meta:[project.projectId||project.name,'Selected schedule · '+scheduleTitle(version),
+        'Through '+scheduleTitle(sequence[limit]),mode==='delta'?'Variance from baseline':'Change from previous submission',
+        'Negative means later in calendar days · A means actual',scope+' milestones',phase,type,
+        failed.length?'Unavailable schedules · '+failed.map(scheduleName).join(', '):''],
+      columns:versions.map((v,i)=>[shortName(i),v.label,date(v.dataDate,true)].join(' · ')),
+      first:'Milestone / ID',
+      rows:visible.map(r=>({item:eventLabel(r)+' · '+r.kind,
+        values:r.points.map((pt,i)=>date(pt.date,true)+(pt.actual?' A':'')+' · '+(pt.issue||(!i?'Baseline':shown(pt[mode]))))}))
+    },setError)
+  }
   async function save(){
     if(!exportReady)return
     setWorking(true);setError('')
@@ -151,6 +168,7 @@ export default function MilestoneTrend(p:Props){
     {!baseline?'Choose a baseline above to see its updates.':'There are no updates following this baseline. Choose an earlier baseline or upload an update.'}
   </div>
   return <div className="mv-history" data-navigation-controls>
+    <button hidden ref={p.printRef} onClick={printRows}>Print trend</button>
     <button hidden ref={p.exportRef} onClick={save}>Export trend</button>
     <section className="box mv-range">
       <div className="mv-line">

@@ -1,3 +1,4 @@
+import { denyNonMember } from '@/lib/starterServer'
 import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
@@ -21,6 +22,8 @@ export const maxDuration = 30
 // =============================================================================
 
 export async function POST(req: NextRequest) {
+  const denied = await denyNonMember()
+  if (denied) return denied
   try {
     const body = await req.json()
     const analysis = body.analysis

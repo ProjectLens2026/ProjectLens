@@ -2,7 +2,8 @@
 
 import {useMemo,useState} from 'react'
 import Link from 'next/link'
-import {BellRing,ArrowUpRight,ChevronDown} from 'lucide-react'
+import {printProjectSheet} from '@/lib/printProjectSheet'
+import {BellRing,ArrowUpRight,ChevronDown,Printer} from 'lucide-react'
 import type {Project,ScheduleVersion} from '@/lib/projectStore'
 import {displayDate as date,type TrackerRow} from '@/lib/projectTracker'
 import {changeLabel,fmt,dayOffset} from '@/lib/projectDashboard'
@@ -78,7 +79,27 @@ export default function DashboardMilestoneAlerts({project,scoped,rows,today,vers
     mode==='past'?'Open before '+date(today)+' in the selected schedule':
     risk?'Past-due work or critical starts and finishes through '+date(end)+'. Verify potential paths.':
     moved?'Change from each reference to the selected schedule in calendar days.':'Open milestones in the selected schedule.'
-  return <section className="ma-card" aria-label="Milestone alerts" data-navigation-controls>
+  function printAlerts(){
+    const label=buckets.find(b=>b.id===mode)?.label||''
+    const filter=sources.find(s=>s[0]===compare)?.[1]
+    const priorityLabel=priority==='chosen'?'Saved selection':priority==='critical'?'Critical':priority==='mapped'?'Contract':'All milestones'
+    const relative=(role:string,value:string,delta:number|null)=>role+' '+(value?date(value)+' · '+changeLabel(delta):'—')
+    printProjectSheet({project:project.projectId||project.name,title:'Milestone alerts',
+      context:[current.label,baseline&&baseline.label,previous&&previous.label,caption,[priorityLabel,filter&&'Compared with '+filter].filter(Boolean).join(' · ')].filter((s):s is string=>!!s),
+      sections:[{heading:label+' · '+fmt(visible.length),entries:visible.map(m=>{
+        const r=m.row,driver=risk?riskFor(m):undefined
+        return {
+          title:[r.code,r.t.task_name,r.phase].filter(Boolean).join(' · '),
+          meta:[date(m.current),alertReason(m,today),m.critical&&'Critical',r.action?.state].filter(Boolean).join(' · '),
+          text:[baseline&&relative('Baseline',m.baseline,m.deltaBaseline),
+            previous&&relative('Previous update',m.previous,m.deltaPrevious),
+            showRefs&&contract&&relative('Contract',m.contract,m.deltaContract),
+            driver&&[driver.confirmed?'Driving path':'Potential path',driver.row.code,driver.row.t.task_name,driver.event,date(driver.date)].join(' · ')
+          ].filter(Boolean).join('\n')
+        }
+      }),empty:'No matching milestones.'}]})
+  }
+  return <section id="milestone-alerts" className="ma-card"  aria-label="Milestone alerts" data-navigation-controls>
     <div className="ta-bar">
       <h2><BellRing size={18} aria-hidden/>Milestone alerts</h2>
       <div className="ta-tabs">{buckets.map(b=><button key={b.id} aria-pressed={mode===b.id} onClick={()=>{select(b.id);setVersus('')}}>
@@ -92,7 +113,8 @@ export default function DashboardMilestoneAlerts({project,scoped,rows,today,vers
           {contract&&<option value="mapped">Contract ({results.mapped.length})</option>}
           {chosen&&<option value="chosen">Saved selection ({results.all.filter(selected).length})</option>}
         </select>
-        <Link className="ma-link" href="/dashboard/milestone-variance">Variance <ArrowUpRight size={15}/></Link>
+        <button className="ta-btn" title="Print all matching milestone alerts" onClick={printAlerts}><Printer size={14}/>Print / PDF</button>
+        <Link className="ma-link"  href="/dashboard/milestone-variance">Variance <ArrowUpRight size={15}/></Link>
       </div>
     </div>
     {reminders.length>0&&<details className="ma-unlinked">

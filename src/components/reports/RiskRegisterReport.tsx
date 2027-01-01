@@ -80,7 +80,7 @@ export default function RiskRegisterReport(props: RiskRegisterReportProps) {
       </div>
 
       {/* Printable card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6" style={{breakInside:'auto',overflowWrap:'anywhere'}}>
         <ReportHeader
           title="Risk Register"
           reportNo={reportNo}
@@ -176,7 +176,7 @@ function RiskCard({ risk }: { risk: RiskItem }) {
     '#e0f2fe'
 
   return (
-    <div className="border border-slate-200 rounded-lg overflow-hidden mb-3 print:break-inside-avoid">
+    <div className="border border-slate-200 rounded-lg mb-3" style={{breakInside:'auto'}}>
       {/* Header strip */}
       <div className="flex items-center gap-3 px-4 py-2.5 border-b border-slate-200" style={{ background: sevBg }}>
         <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: sevColor, boxShadow: `0 0 0 3px ${sevColor}33` }} />
@@ -247,7 +247,7 @@ function RiskCard({ risk }: { risk: RiskItem }) {
                 </tr>
               </thead>
               <tbody>
-                {risk.affectedActivities.slice(0, 10).map((t: any, i: number) => {
+                {risk.affectedActivities.map((t: any, i: number) => {
                   const float = parseFloat(t.total_float_hr_cnt || t.floatDays || '0') / (t.total_float_hr_cnt ? 8 : 1)
                   const floatColor = float < 0 ? COLORS.red : float <= 14 ? COLORS.amber : COLORS.green
                   return (
@@ -255,7 +255,7 @@ function RiskCard({ risk }: { risk: RiskItem }) {
                       <td className="py-1.5 pr-2 font-mono font-bold" style={{ color: COLORS.ink }}>
                         {t.task_code || '—'}
                       </td>
-                      <td className="py-1.5 pr-2 text-slate-700">{trunc(t.task_name, 50)}</td>
+                      <td className="py-1.5 pr-2 text-slate-700">{t.task_name || '—'}</td>
                       <td className="py-1.5 pr-2 text-right font-mono font-bold" style={{ color: floatColor }}>
                         {Math.round(float)}d
                       </td>
@@ -264,11 +264,6 @@ function RiskCard({ risk }: { risk: RiskItem }) {
                 })}
               </tbody>
             </table>
-            {risk.affectedActivities.length > 10 && (
-              <div className="text-[9px] text-slate-400 italic mt-1">
-                Showing first 10 of {risk.affectedActivities.length} affected activities.
-              </div>
-            )}
           </div>
         )}
 
@@ -276,7 +271,7 @@ function RiskCard({ risk }: { risk: RiskItem }) {
         {risk.sequenceProblems && risk.sequenceProblems.length > 0 && (
           <div className="mb-1">
             <div className="text-[9px] font-extrabold uppercase tracking-wide text-slate-500 mb-2">
-              All sequence problems · {risk.sequenceProblems.length}
+              Sequence problems · {risk.sequenceProblems.length} affected activities
             </div>
             <table className="w-full text-[10.5px]">
               <thead>
@@ -289,17 +284,17 @@ function RiskCard({ risk }: { risk: RiskItem }) {
                 </tr>
               </thead>
               <tbody>
-                {risk.sequenceProblems.slice(0, 30).map((o: any, i: number) => {
-                  const primary = (o.violations && o.violations[0]) || null
+                {risk.sequenceProblems.flatMap((o: any, i: number) =>
+                  (o.violations?.length ? o.violations : [null]).map((primary: any, j: number) => {
                   const predCode = primary?.pred?.task_code || o.pred?.task_code || '—'
                   const relLabel = primary?.relTypeLabel || (o.relType?.replace(/^PR_/, '')) || '—'
                   const variance = primary?.varianceDays
                   return (
-                    <tr key={i} className="border-b border-slate-100">
+                    <tr key={i+'-'+j} className="border-b border-slate-100">
                       <td className="py-1.5 pr-2 font-mono font-bold" style={{ color: COLORS.ink }}>
                         {o.task?.task_code || '—'}
                       </td>
-                      <td className="py-1.5 pr-2 text-slate-700">{trunc(o.task?.task_name, 45)}</td>
+                      <td className="py-1.5 pr-2 text-slate-700">{o.task?.task_name || '—'}</td>
                       <td className="py-1.5 pr-2 font-mono text-slate-600">{predCode}</td>
                       <td className="py-1.5 pr-2">
                         <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100" style={{ color: COLORS.ink }}>
@@ -311,14 +306,9 @@ function RiskCard({ risk }: { risk: RiskItem }) {
                       </td>
                     </tr>
                   )
-                })}
+                }))}
               </tbody>
             </table>
-            {risk.sequenceProblems.length > 30 && (
-              <div className="text-[9px] text-slate-400 italic mt-1">
-                Showing first 30 of {risk.sequenceProblems.length} sequence problems.
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -360,9 +350,4 @@ function SevBar({ label, count, color, total }: { label: string; count: number; 
       </svg>
     </div>
   )
-}
-
-function trunc(s: string | undefined, max: number): string {
-  if (!s) return '—'
-  return s.length > max ? s.slice(0, max - 1) + '…' : s
 }
