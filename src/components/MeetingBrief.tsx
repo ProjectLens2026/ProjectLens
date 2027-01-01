@@ -189,6 +189,19 @@ function BriefScreen({p,input,comparison,refId,change,onClose,priorMeeting,noteB
     (!search||[f.title,f.detail,f.group,f.question,f.row.code,f.row.t.task_name,f.row.wbs].join(' ').toLowerCase().includes(search.trim().toLowerCase())))))
   const maxPage=Math.max(0,Math.ceil(filtered.length/pageSize)-1),pos=Math.min(maxPage,page)
   const shown=filtered.slice(pos*pageSize,pos*pageSize+pageSize)
+  // Operate on every matching page. Selections outside the active filters
+  // remain untouched, including when the user switches audience.
+  const matchingBriefKeys=new Set<string>(all?filtered.map(f=>f.key):[])
+  const chosenBriefKeys=new Set<string>(draft.picked)
+  let matchingBriefCount=0
+  matchingBriefKeys.forEach(key=>{if(chosenBriefKeys.has(key))matchingBriefCount++})
+  const matchingBriefAll=matchingBriefKeys.size>0&&matchingBriefCount===matchingBriefKeys.size
+  function selectMatchingBrief(add:boolean) {
+    if(!ready||!all||!matchingBriefKeys.size)return
+    const changed=new Set<string>(chosenBriefKeys)
+    matchingBriefKeys.forEach(key=>{if(add)changed.add(key);else changed.delete(key)})
+    if(changed.size!==chosenBriefKeys.size)void persist({picked:Array.from(changed)})
+  }
   const ddTitle=longDate(dd)
   const short=project.projectId||project.name
   function switchList(full:boolean,k=''){top(()=>{expand(full);filter('all');query('');restrict(k);go(0)})}
@@ -232,9 +245,20 @@ function BriefScreen({p,input,comparison,refId,change,onClose,priorMeeting,noteB
             <option value="">All finding types</option>{Array.from(new Set(pool.map(f=>f.kind))).map(k=><option value={k} key={k}>{kindLabels[k]||k}</option>)}
           </select>
           <span>{fmt(filtered.length)} results</span>
+          {p.canEdit&&<div className="buttons" role="group" aria-label="Select matching findings across all pages" style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',gridColumn:'1 / -1'}}>
+            <small aria-live="polite">{fmt(matchingBriefCount)} of {fmt(matchingBriefKeys.size)} selected · All pages</small>
+            <button type="button" className="bt" style={{height:34}} onClick={()=>selectMatchingBrief(true)}
+              title="Select matching findings on every page" disabled={!ready||!matchingBriefKeys.size||matchingBriefAll}>Select all {fmt(matchingBriefKeys.size)}</button>
+            <button type="button" className="bt" style={{height:34}} onClick={()=>selectMatchingBrief(false)}
+              title="Deselect matching findings on every page" disabled={!ready||!matchingBriefCount}>Deselect all</button>
+          </div>}
           <button className="link" onClick={()=>switchList(false)}>Show suggestions <X size={15}/></button>
         </div>}
-        <div className="gridrow col"><span/><span>Topic / activity ID</span><span>Ask in the meeting</span><span>Discuss with</span><span>Flag</span><span/></div>
+        <div className="gridrow col">{all&&p.canEdit?<button type="button" role="checkbox" className={'check'+(matchingBriefCount?' yes':'')}
+            aria-checked={matchingBriefAll?true:matchingBriefCount?'mixed':false}
+            aria-label={matchingBriefAll?'Deselect all matching findings':'Select all matching findings'}
+            title="All matching findings across all pages" disabled={!ready||!matchingBriefKeys.size}
+            onClick={()=>selectMatchingBrief(!matchingBriefAll)}>{matchingBriefAll?<Check size={14} strokeWidth={3}/>:matchingBriefCount?'−':null}</button>:<span/>}<span>Topic / activity ID</span><span>Ask in the meeting</span><span>Discuss with</span><span>Flag</span><span/></div>
         {shown.map((f,i)=>{
           const chosen=draft.picked.includes(f.key)
           return <div key={f.key} className={'gridrow item'+(i===0?' spot':'')}>

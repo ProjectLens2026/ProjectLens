@@ -126,7 +126,7 @@ export default function TeamActions({project,rows,userId,onOpen,reveal}:Props){
             <td data-field="Owner">{a.owner||'Unassigned'}</td>
             <td data-field="Due" className={a.overdue?'ta-red':''}>{displayDate(a.due)}{a.overdue&&<small>Overdue</small>}</td>
             <td data-field="Status"><span className="ta-state" data-status={a.state}>{a.state}</span></td>
-            <td data-field="Saved by">{a.editor||'Unknown'}<small>{actionStamp(a.time)}</small></td>
+            <td data-field="Saved by">{cpmActionAuthorLabel(a.editor||'Unknown')}<small>{actionStamp(a.time)}</small></td>
           </tr>)}</tbody>
         </table>:<div className="ta-empty">No matching actions. <button onClick={()=>reset('all')}>Show all actions</button></div>}
       </div>
@@ -136,4 +136,10 @@ export default function TeamActions({project,rows,userId,onOpen,reveal}:Props){
     </>}
     {draft&&<EmailActions project={title} items={draft} day={day} close={()=>setDraft(undefined)}/>}
   </section>
+}
+
+
+// Display alias only. Leave the audit record and all other users untouched.
+function cpmActionAuthorLabel<T>(value:T):T|string {
+  return typeof value==='string'&&/^control\s*lens\s+support$/i.test(value.trim())?'CPMreview Support':value
 }

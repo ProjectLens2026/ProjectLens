@@ -7,6 +7,7 @@ export const PROJECT_TABS=[
  {label:'Dashboard',href:PROJECT_DASHBOARD},
  {label:'Project Tracker',href:'/dashboard/tracker'},
  {label:'Milestone Variance',href:'/dashboard/milestone-variance'},
+ {label:'Filters',href:'/dashboard/filters'},
  {label:'QC & decisions',href:'/dashboard/approval'},
  {label:'Project Controls',href:'/dashboard'},
  {label:'Compare & revisions',href:'/dashboard/changes'}

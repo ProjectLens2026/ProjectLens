@@ -1,0 +1,607 @@
+/* These styles only exist within the project Filters workspace. */
+.flx-app {
+  --flx-ink: #142f4c;
+  --flx-text: #28445f;
+  --flx-sub: #596f88;
+  --flx-blue: #125ecd;
+  --flx-hair: #d6e1ed;
+  --flx-input: #c6d5e6;
+  --flx-bg: #f2f6fc;
+  container: filters / inline-size;
+  width: 100%;
+  max-width: 2048px;
+  margin: auto;
+  color: var(--flx-ink);
+  font:
+    14px/1.45 'Open Sans',
+    Inter,
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.flx-app * {
+  box-sizing: border-box;
+}
+.flx-app button,
+.flx-app select,
+.flx-app input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+}
+.flx-app button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: none;
+  line-height: 1.36;
+  text-transform: none;
+}
+.flx-app button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.flx-app button:focus-visible,
+.flx-app input:focus-visible,
+.flx-app select:focus-visible,
+.flx-app [tabindex]:focus-visible {
+  outline: 2px solid #2780e9;
+  outline-offset: 1px;
+}
+.flx-app svg {
+  display: block;
+  flex-shrink: 0;
+}
+.flx-app p,
+.flx-app h2,
+.flx-app h3 {
+  margin: 0;
+}
+.flx-app h2 {
+  font-size: 18px;
+  line-height: 1.36;
+  letter-spacing: -0.36px;
+  font-weight: 700;
+  color: var(--flx-ink);
+}
+.flx-app h3 {
+  font-size: 15px;
+  margin: 13px 0 6px;
+}
+.flx-app b,
+.flx-app strong {
+  font-weight: 700;
+}
+.flx-app .flx-title,
+.flx-app .flx-title > span,
+.flx-app .flx-buttons,
+.flx-app .flx-btn,
+.flx-app .flx-end,
+.flx-app .flx-match,
+.flx-app .flx-add,
+.flx-app .flx-info,
+.flx-app .flx-link,
+.flx-app .flx-picker,
+.flx-app .flx-inline,
+.flx-app .flx-search,
+.flx-app .flx-finish strong,
+.flx-app .flx-mode span,
+.flx-app .flx-modal header,
+.flx-app .flx-values,
+.flx-app .flx-seg,
+.flx-app .flx-counter,
+.flx-app .flx-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.flx-app .flx-title {
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin: 0 0 17px;
+}
+.flx-app .flx-title h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.9px;
+  color: var(--flx-ink);
+  line-height: 1.3;
+  margin: 0;
+}
+.flx-app .flx-title > span {
+  padding-left: 19px;
+  border-left: 1px solid var(--flx-hair);
+  min-width: 240px;
+  flex: 1;
+  color: var(--flx-sub);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.flx-app .flx-title > span b {
+  color: var(--flx-text);
+  overflow-wrap: anywhere;
+}
+.flx-app .flx-buttons {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.flx-app .flx-btn,
+.flx-app .flx-picker {
+  padding: 0 14px;
+  min-height: 37px;
+  border: 1px solid var(--flx-input);
+  border-radius: 6px;
+  background: white;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--flx-text);
+}
+.flx-app .flx-btn:hover:not(:disabled),
+.flx-app .flx-picker:hover {
+  background: #eff6ff;
+}
+.flx-app .flx-pri,
+.flx-app .flx-pri:enabled {
+  color: #fff;
+  background: #1969df;
+  border-color: #1461d7;
+}
+.flx-app .flx-pri:hover:not(:disabled) {
+  background: #1159bf;
+}
+.flx-app .flx-card {
+  background: #fff;
+  border: 1px solid var(--flx-hair);
+  box-shadow: 0 2px 4px #16345307;
+  border-radius: 10px;
+  min-width: 0;
+}
+.flx-app nav[aria-label='Filter views'] {
+  display: flex;
+  align-items: stretch;
+  overflow: auto;
+  border-bottom: 1px solid var(--flx-hair);
+  background: white;
+  border-radius: 10px 10px 0 0;
+  padding: 0;
+  gap: 0;
+  box-shadow: none;
+  height: auto;
+  position: static;
+}
+.flx-app nav[aria-label='Filter views'] button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px clamp(10px, 1.1vw, 21px);
+  flex: auto;
+  gap: 9px;
+  white-space: nowrap;
+  min-height: 49px;
+  color: #415d79;
+  font-size: 13.8px;
+  font-weight: 700;
+  border-radius: 0;
+}
+.flx-app nav[aria-label='Filter views'] button:hover {
+  background: #f8fafd;
+}
+.flx-app nav[aria-label='Filter views'] button[aria-pressed='true'] {
+  background: #edf5ff;
+  box-shadow: inset 0 -3px #1969df;
+  color: var(--flx-blue);
+}
+.flx-app .flx-fields {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px 20px;
+}
+.flx-app .flx-fields > label,
+.flx-app .flx-fields > div {
+  flex: 1 1 146px;
+  min-width: 0;
+}
+.flx-app .flx-fields > div.flx-grow {
+  flex: 2 1 250px;
+}
+.flx-app .flx-fields > div.flx-finish {
+  flex: 1.4 1 172px;
+}
+.flx-app .flx-fields > div.flx-direction {
+  flex: 0 1 auto;
+}
+.flx-app .flx-fields > div.flx-mode,
+.flx-app .flx-fields > div.flx-caps {
+  flex: 0 0 143px;
+}
+.flx-app .flx-fields label,
+.flx-app .flx-fields > div {
+  font-size: 12.6px;
+  font-weight: 700;
+  color: #425e78;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.flx-app .flx-field,
+.flx-app .flx-inline,
+.flx-app .flx-picker,
+.flx-app .flx-counter {
+  border: 1px solid var(--flx-input);
+  border-radius: 5px;
+  color: var(--flx-text);
+  width: 100%;
+  min-width: 0;
+  padding: 0 10px;
+  background: white;
+  font-size: 13.4px;
+  font-weight: 400;
+  height: 36px;
+  min-height: 36px;
+  box-shadow: none;
+}
+.flx-app select.flx-field {
+  cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  appearance: auto;
+  padding: 0 5px;
+}
+.flx-app .flx-picker {
+  justify-content: flex-start;
+}
+.flx-app .flx-picker span {
+  flex: auto;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-align: left;
+}
+.flx-app .flx-inline input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  box-shadow: none;
+  outline: 0;
+  padding: 0;
+  background: none;
+}
+.flx-app .flx-inline:focus-within {
+  outline: 2px solid #2780e9;
+}
+.flx-app .flx-mode span,
+.flx-app .flx-finish strong {
+  min-height: 36px;
+}
+.flx-app .flx-mode b {
+  background: #edf5ff;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: var(--flx-blue);
+  border-radius: 5px;
+}
+.flx-app .flx-finish strong {
+  font-size: 14px;
+  color: var(--flx-text);
+}
+.flx-app .flx-finish svg,
+.flx-app .flx-counter button {
+  color: var(--flx-blue);
+}
+.flx-app .flx-counter {
+  padding: 0;
+  gap: 0;
+}
+.flx-app .flx-counter button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 33px;
+  height: 100%;
+}
+.flx-app .flx-counter input {
+  appearance: textfield;
+  width: 100%;
+  border: solid var(--flx-hair);
+  border-width: 0 1px;
+  min-width: 0;
+  height: 100%;
+  text-align: center;
+  font-weight: 700;
+  padding: 0 2px;
+  background: white;
+}
+.flx-app .flx-counter input::-webkit-outer-spin-button,
+.flx-app .flx-counter input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.flx-app .flx-seg {
+  width: fit-content;
+  padding: 3px;
+  gap: 1px;
+  border: 1px solid var(--flx-hair);
+  border-radius: 6px;
+  background: #f2f6fb;
+  color: var(--flx-sub);
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.flx-app .flx-seg button {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 13px;
+  color: #536980;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.flx-app .flx-seg button[aria-pressed='true'] {
+  background: white;
+  box-shadow:
+    0 0 0 1px #d2deed,
+    0 1px 3px #1c314409;
+  color: var(--flx-blue);
+  font-weight: 700;
+}
+.flx-app .flx-fields .flx-check {
+  display: flex;
+  flex: 0 0 auto;
+  min-height: 36px;
+  font-size: 13px;
+  cursor: pointer;
+  gap: 9px;
+}
+.flx-app .flx-fields .flx-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: #1264d8;
+}
+.flx-app .flx-rules {
+  display: grid;
+  gap: 11px;
+  padding: 12px 20px 15px;
+}
+.flx-app .flx-match,
+.flx-app .flx-add,
+.flx-app .flx-rule {
+  font-size: 13px;
+  color: var(--flx-text);
+}
+.flx-app .flx-match {
+  flex-wrap: wrap;
+}
+.flx-app .flx-match .flx-link {
+  margin-left: auto;
+}
+.flx-app .flx-rule {
+  display: grid;
+  grid-template-columns: 52px minmax(140px, 1.2fr) minmax(155px, 1fr) minmax(200px, 2.2fr) 30px;
+  align-items: center;
+  gap: 14px;
+}
+.flx-app .flx-rule > button {
+  place-self: center;
+  color: var(--flx-sub);
+}
+.flx-app .flx-values {
+  min-width: 0;
+}
+.flx-app .flx-link {
+  color: var(--flx-blue);
+  font-weight: 700;
+  gap: 5px;
+}
+.flx-app .flx-link:hover {
+  text-decoration: underline;
+}
+.flx-app .flx-add,
+.flx-app .flx-modal header {
+  justify-content: space-between;
+}
+.flx-app .flx-add {
+  padding-top: 3px;
+  color: var(--flx-sub);
+}
+.flx-app .flx-data,
+.flx-app .flx-alert {
+  padding: 8px 15px;
+  background: #fff9eb;
+  border: 1px solid #eadcb4;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: #72501b;
+  margin: 9px 0;
+}
+.flx-app .flx-data summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.flx-app .flx-data p {
+  padding: 4px 0 0;
+}
+.flx-app .flx-chart > .flx-alert {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #f4f8fd;
+  color: #415a78;
+  border-top: 1px solid #e1e9f4;
+}
+.flx-app .flx-info {
+  color: var(--flx-sub);
+  font-size: 12.5px;
+  padding: 13px 0;
+}
+.flx-app .flx-modal {
+  border-radius: 12px;
+  width: min(535px, 96vw);
+  max-width: 96vw;
+  max-height: 89vh;
+  margin: auto;
+  color: var(--flx-ink);
+  background: white;
+  padding: 0;
+  border: 1px solid #cfdae9;
+  box-shadow: 0 16px 52px #0d284644;
+  overflow: auto;
+}
+.flx-app .flx-modal::backdrop {
+  background: #0c254564;
+}
+.flx-app .flx-modal > div {
+  padding: 22px;
+}
+.flx-app .flx-modal header {
+  position: static;
+  background: transparent;
+  color: var(--flx-ink);
+  height: auto;
+  padding: 0 0 12px;
+  border: none;
+}
+.flx-app .flx-modal h2 {
+  overflow-wrap: anywhere;
+}
+.flx-app .flx-modal p {
+  color: var(--flx-sub);
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.flx-app .flx-search {
+  margin-bottom: 7px;
+}
+.flx-app .flx-search select {
+  max-width: 135px;
+}
+.flx-app .flx-options {
+  display: grid;
+  gap: 6px;
+  max-height: 47vh;
+  overflow-y: auto;
+  padding: 3px;
+}
+.flx-app section .flx-options {
+  max-height: 18vh;
+}
+.flx-app .flx-options > div {
+  display: flex;
+  gap: 6px;
+}
+.flx-app .flx-options button {
+  flex: auto;
+  display: block;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 13px;
+  border: 1px solid var(--flx-hair);
+  padding: 9px 11px;
+  border-radius: 6px;
+}
+.flx-app .flx-options button[aria-pressed='true'],
+.flx-app .flx-options button:hover {
+  background: #edf5ff;
+  color: var(--flx-blue);
+  border-color: #8ab4eb;
+}
+.flx-app .flx-options small {
+  display: block;
+  font-size: 12px;
+  color: var(--flx-sub);
+  padding-top: 5px;
+}
+.flx-app .flx-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  background: #f1f6fb;
+  padding: 12px;
+  border-radius: 6px;
+}
+.flx-app .flx-meta b {
+  display: block;
+}
+.flx-app .flx-end {
+  justify-content: flex-end;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+@container filters (max-width:950px) {
+  .flx-app .flx-title > span {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .flx-app .flx-fields,
+  .flx-app .flx-rules {
+    padding: 12px;
+  }
+  .flx-app .flx-fields > div.flx-mode {
+    display: none;
+  }
+  .flx-app .flx-rule {
+    grid-template-columns: 50px 1fr 1fr 24px;
+    gap: 7px;
+  }
+  .flx-app .flx-values {
+    grid-area: 2/2/3/4;
+  }
+  .flx-app .flx-rule > button {
+    grid-area: 1/4/2/5;
+  }
+}
+@container filters (max-width:520px) {
+  .flx-app .flx-title {
+    gap: 9px;
+  }
+  .flx-app .flx-title > span {
+    flex-basis: 100%;
+    font-size: 12px;
+  }
+  .flx-app .flx-buttons {
+    gap: 5px;
+  }
+  .flx-app .flx-btn {
+    font-size: 12px;
+    padding: 0 7px;
+    min-height: 34px;
+    gap: 5px;
+  }
+  .flx-app .flx-rule {
+    grid-template-columns: 38px 1fr 25px;
+  }
+  .flx-app .flx-rule > select + select {
+    grid-area: 2/2/3/3;
+  }
+  .flx-app .flx-values {
+    grid-area: 3/1/4/4;
+  }
+  .flx-app .flx-rule > button {
+    grid-area: 1/3/2/4;
+  }
+  .flx-app .flx-add > span {
+    display: none;
+  }
+  .flx-app .flx-fields > div.flx-direction {
+    flex-basis: 100%;
+  }
+  .flx-app .flx-seg button {
+    padding: 0 9px;
+  }
+  .flx-app .flx-modal > div {
+    padding: 14px;
+  }
+  .flx-app .flx-options button {
+    overflow-wrap: anywhere;
+  }
+  .flx-app .flx-search {
+    flex-wrap: wrap;
+  }
+}

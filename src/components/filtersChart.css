@@ -1,0 +1,547 @@
+/* Filters chart. The row height and split are also used for virtual scrolling
+   and SVG coordinates in FiltersChart. Keep the two halves on the same grid. */
+.flx-app .flx-chart {
+  margin-top: 16px;
+  --flx-line: #dce6f2;
+  --flx-ink: #142f4c;
+  --flx-muted: #526d8d;
+  --flx-accent: #1263e5;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  color: var(--flx-ink);
+  background: #fff;
+}
+.flx-app .flx-chart.flx-full {
+  position: fixed;
+  inset: 8px;
+  z-index: 180;
+  width: auto;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  box-shadow: 0 0 0 100vmax #0f254869;
+}
+.flx-app .flx-chartbar,
+.flx-app .flx-chart .flx-heading > div,
+.flx-app .flx-chart .flx-buttons,
+.flx-app .flx-chart .flx-zoom,
+.flx-app .flx-chart .flx-rows {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.flx-app .flx-chartbar {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 74px;
+  padding: 13px 20px;
+  background: #fff;
+  border-bottom: 1px solid var(--flx-line);
+}
+.flx-app .flx-chart .flx-heading {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.flx-app .flx-chart .flx-heading h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.flx-app .flx-chart .flx-heading b,
+.flx-app .flx-chart .flx-fold b {
+  flex: none;
+  border-radius: 5px;
+  padding: 3px 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  background: #ebf3ff;
+  color: #095ed6;
+}
+.flx-app .flx-chart .flx-heading p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--flx-muted);
+  line-height: 1.45;
+}
+.flx-app .flx-chart .flx-buttons {
+  margin-left: auto;
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-size: 13px;
+  gap: 10px 15px;
+}
+.flx-app .flx-chart .flx-zoom {
+  gap: 5px;
+  white-space: nowrap;
+}
+.flx-app .flx-chart .flx-zoom > svg {
+  color: var(--flx-muted);
+  margin-right: 2px;
+}
+.flx-app .flx-chart .flx-zoom button,
+.flx-app .flx-chart .flx-gridhead button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  color: var(--flx-accent);
+  border-radius: 6px;
+  height: 30px;
+  min-width: 24px;
+}
+.flx-app .flx-chart .flx-zoom button:first-of-type {
+  margin-left: 7px;
+}
+.flx-app .flx-chart .flx-zoom .flx-fit {
+  color: var(--flx-ink);
+  border: 1px solid #cbdbee;
+  min-width: 52px;
+  margin-right: 12px;
+  font-weight: 700;
+}
+.flx-app .flx-chart .flx-zoom button:not(:disabled):hover,
+.flx-app .flx-chart .flx-gridhead button:hover {
+  background: #e6f1ff;
+}
+.flx-app .flx-chart .flx-rows {
+  gap: 14px;
+  line-height: 1.4;
+  margin: 0;
+  font-size: inherit;
+}
+.flx-app .flx-chart .flx-max {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+  color: var(--flx-accent);
+}
+.flx-app .flx-chart input[type='range'] {
+  appearance: none;
+  width: 100px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  height: 22px;
+  cursor: pointer;
+  accent-color: var(--flx-accent);
+  box-shadow: none;
+}
+.flx-app .flx-chart .flx-rows input[type='range'] {
+  width: 68px;
+}
+.flx-app .flx-chart input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 10px;
+  background: #cad9e9;
+}
+.flx-app .flx-chart input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--flx-accent);
+  border: 3px solid white;
+  box-shadow: 0 0 0 1px var(--flx-accent);
+}
+.flx-app .flx-chart input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 10px;
+  background: #cad9e9;
+}
+.flx-app .flx-chart input[type='range']::-moz-range-thumb {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--flx-accent);
+  border: 3px solid white;
+  box-shadow: 0 0 0 1px var(--flx-accent);
+}
+
+/* The toolbar stays outside the scrolling viewport, so only the 44px
+   column headers and resize handle need sticky positioning. */
+.flx-app .flx-chart .flx-scroll {
+  position: relative;
+  overflow: auto;
+  max-height: clamp(250px, 55vh, 950px);
+  min-height: 0;
+  overscroll-behavior-x: contain;
+  font-variant-numeric: tabular-nums;
+}
+.flx-app .flx-chart.flx-full .flx-scroll {
+  flex: 1 1 auto;
+  max-height: none;
+  overscroll-behavior: contain;
+}
+.flx-app .flx-chart .flx-gridhead,
+.flx-app .flx-chart .flx-line {
+  display: grid;
+  grid-template-columns: var(--flx-left) minmax(0, 1fr);
+  width: 100%;
+  box-shadow: inset 0 -1px var(--flx-line);
+}
+.flx-app .flx-chart .flx-gridhead {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 44px;
+  background: #f3f7fc;
+  overflow: visible;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.flx-app .flx-chart .flx-axis {
+  min-width: 0;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+  font-size: 11.5px;
+}
+.flx-app .flx-chart .flx-axis:hover {
+  background: #e5efff;
+}
+.flx-app .flx-chart .flx-axis > div {
+  position: relative;
+  height: 22px;
+}
+.flx-app .flx-chart .flx-axis > div + div {
+  box-shadow: inset 0 1px var(--flx-line);
+  color: var(--flx-muted);
+}
+.flx-app .flx-chart .flx-axis span {
+  position: absolute;
+  inset-block: 0;
+  line-height: 22px;
+  text-align: center;
+  border-left: 1px solid var(--flx-line);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.flx-app .flx-chart .flx-grab {
+  position: absolute;
+  z-index: 2;
+  left: var(--flx-left);
+  top: 0;
+  width: 16px;
+  transform: translateX(-50%);
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.flx-app .flx-chart .flx-grab::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: #84acf1;
+}
+.flx-app .flx-chart .flx-grab:is(:hover, :focus-visible, :active)::before {
+  background: var(--flx-accent);
+  width: 2px;
+}
+.flx-app .flx-chart .flx-grab > * {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 5px;
+}
+.flx-app .flx-chart .flx-grab span {
+  top: 9px;
+  width: 14px;
+  height: 26px;
+  color: #fff;
+  background: var(--flx-accent);
+}
+.flx-app .flx-chart .flx-grab i {
+  top: clamp(44px, 38%, 230px);
+  width: 25px;
+  height: 30px;
+  background: #fff;
+  border: 1px solid #84acf1;
+  color: var(--flx-accent);
+}
+.flx-app .flx-chart .flx-lines {
+  position: relative;
+  overflow: hidden;
+}
+.flx-app .flx-chart .flx-line {
+  position: absolute;
+  left: 0;
+  height: var(--flx-row);
+  font-size: 13px;
+}
+.flx-app .flx-chart .flx-grid {
+  position: absolute;
+  inset: 0 0 0 var(--flx-left);
+  overflow: hidden;
+  pointer-events: none;
+}
+.flx-app .flx-chart .flx-grid > div {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px solid #e5ecf5;
+}
+.flx-app .flx-chart .flx-weekend {
+  background: #f7f9fc;
+}
+.flx-app .flx-chart .flx-parent {
+  background: #eef4fb;
+}
+.flx-app .flx-chart .flx-target {
+  background: #ebf5ff;
+  box-shadow:
+    inset 3px 0 var(--flx-accent),
+    inset 0 -1px var(--flx-line);
+}
+.flx-app .flx-chart .flx-line:hover {
+  background: #e2efffde;
+}
+.flx-app .flx-chart .flx-activity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, var(--flx-date));
+  height: 100%;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  line-height: 1.2;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.flx-app .flx-chart.flx-table .flx-activity {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(70px, 0.65fr) repeat(3, var(--flx-date)) minmax(
+      94px,
+      0.75fr
+    );
+}
+.flx-app .flx-chart .flx-activity:focus-visible {
+  outline-offset: -2px;
+}
+.flx-app .flx-chart .flx-activity > *,
+.flx-app .flx-chart .flx-activity strong,
+.flx-app .flx-chart .flx-activity small {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.flx-app .flx-chart .flx-activity > div {
+  padding: 0 7px 0 18px;
+}
+.flx-app .flx-chart .flx-activity > span {
+  padding: 0 2px;
+  text-align: center;
+}
+.flx-app .flx-chart.flx-table .flx-activity > span:nth-child(-n + 3) {
+  text-align: left;
+  padding-right: 12px;
+}
+.flx-app .flx-chart .flx-activity > div.flx-indent {
+  padding-left: 48px;
+}
+.flx-app .flx-chart .flx-activity strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.flx-app .flx-chart .flx-activity small {
+  font-size: 12px;
+  margin-top: 1px;
+  color: var(--flx-muted);
+}
+.flx-app .flx-chart .flx-activity > div.flx-fold,
+.flx-app .flx-chart .flx-gridhead .flx-activity > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flx-app .flx-chart .flx-gridhead .flx-activity button {
+  margin: 0 4px 0 -5px;
+}
+.flx-app .flx-chart .flx-fold svg {
+  flex: none;
+  color: var(--flx-accent);
+}
+.flx-app .flx-chart .flx-fold b {
+  background: #dceaff;
+}
+.flx-app .flx-chart .flx-fold small {
+  flex: none;
+  font-weight: 700;
+}
+.flx-app .flx-chart .flx-target strong,
+.flx-app .flx-chart .flx-target span {
+  color: #095ed6;
+  font-weight: 700;
+}
+.flx-app .flx-chart .flx-activity .flx-neg {
+  color: #cb263c;
+  font-weight: 700;
+}
+.flx-app .flx-chart .flx-activity .flx-pos {
+  color: #108262;
+  font-weight: 700;
+}
+
+/* Each connector starts halfway up the previous row. Crop horizontally
+   without cutting the connector or extending the scrollable canvas. */
+.flx-app .flx-chart .flx-bar {
+  position: relative;
+  min-width: 0;
+  height: var(--flx-row);
+  clip-path: inset(calc(0px - var(--flx-row)) 0 0 0);
+  touch-action: pan-y;
+  user-select: none;
+}
+.flx-app .flx-chart svg.flx-bars {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.flx-app .flx-chart .flx-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 130px;
+}
+.flx-app .flx-chart .flx-pan {
+  display: grid;
+  grid-template-columns: var(--flx-left) minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  min-height: 35px;
+  border-top: 1px solid var(--flx-line);
+}
+.flx-app .flx-chart .flx-pan span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px 0 18px;
+  color: var(--flx-muted);
+  font-size: 12px;
+}
+.flx-app .flx-chart .flx-pan svg {
+  color: var(--flx-accent);
+}
+.flx-app .flx-chart .flx-pan b {
+  margin-left: auto;
+}
+.flx-app .flx-chart .flx-pan input[type='range'] {
+  margin: 0 12px;
+  width: calc(100% - 24px);
+}
+.flx-app .flx-chart .flx-pan input:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.flx-app .flx-chart .flx-pan input::-webkit-slider-runnable-track {
+  height: 10px;
+}
+.flx-app .flx-chart .flx-pan input::-webkit-slider-thumb {
+  margin-top: -2px;
+}
+.flx-app .flx-chart .flx-pan input:disabled::-webkit-slider-thumb {
+  opacity: 0;
+}
+.flx-app .flx-chart .flx-pan input::-moz-range-track {
+  height: 10px;
+}
+.flx-app .flx-chart .flx-pan input:disabled::-moz-range-thumb {
+  opacity: 0;
+}
+.flx-app .flx-chart > footer,
+.flx-app .flx-chart > footer > div,
+.flx-app .flx-chart > footer span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+.flx-app .flx-chart > footer {
+  flex: none;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--flx-line);
+  font-size: 12px;
+  color: var(--flx-muted);
+}
+.flx-app .flx-chart > footer span {
+  gap: 7px;
+}
+.flx-app .flx-chart > footer strong {
+  color: var(--flx-ink);
+  font-size: 13px;
+}
+.flx-app .flx-chart > footer i {
+  width: 10px;
+  height: 9px;
+  border-radius: 2px;
+  background: #d44654;
+}
+.flx-app .flx-chart > footer span:nth-child(2) i {
+  background: #139269;
+}
+.flx-app .flx-chart > footer span:nth-child(3) i {
+  background: #1969df;
+}
+.flx-app .flx-chart > footer span:nth-child(4) i {
+  background: #8697ab;
+}
+.flx-app .flx-chart > footer span:nth-child(5) i {
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
+  background: #122e4b;
+  transform: rotate(45deg);
+}
+@media (max-width: 1040px), (max-height: 520px) {
+  .flx-app .flx-chartbar {
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .flx-app .flx-chart .flx-heading {
+    flex-basis: 100%;
+  }
+  .flx-app .flx-chart .flx-buttons {
+    margin-left: 0;
+  }
+  .flx-app .flx-chart > footer strong {
+    display: none;
+  }
+}
+
+.flx-app .flx-chart .flx-gridhead,
+.flx-app .flx-chart .flx-lines {
+  min-width: var(--flx-width);
+}
+@container filters (max-width:860px) {
+  .flx-app .flx-chart .flx-pan {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 6px 0;
+  }
+  .flx-app .flx-chart .flx-pan span {
+    padding-left: 12px;
+  }
+  .flx-app .flx-chart .flx-pan input:disabled {
+    display: none;
+  }
+}
