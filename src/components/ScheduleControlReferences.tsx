@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {Bookmark, GitBranch} from 'lucide-react'
 import {usePermissions} from '@/lib/usePermissions'
 import {cloudId} from '@/lib/controlWorkflow'
 import {referenceCandidates,assignScheduleReference,ReferenceKind} from '@/lib/scheduleReferences'
@@ -21,8 +22,8 @@ export default function ScheduleControlReferences({project,workflow}:{project:an
   if(ticket===generation.current){setOpen(false);window.dispatchEvent(new Event('cpmr:workflow'))}
  }catch(e){if(ticket===generation.current){setError(String((e as any)?.message||e));void workflow.reload()}}finally{lock.current=false;if(ticket===generation.current)setBusy(false)}}
  return <section className="versions-references" aria-label="Approved control references">
-  <span>Approved baseline <strong>{workflow.loading?'Loading…':workflow.error?'Unavailable':label(baseline)}</strong></span>
-  <span>Active control update <strong>{workflow.loading?'Loading…':workflow.error?'Unavailable':label(update)}</strong></span>
+  <span><Bookmark size={16} strokeWidth={1.85} aria-hidden="true"/>Approved baseline <strong>{workflow.loading?'Loading…':workflow.error?'Unavailable':label(baseline)}</strong></span>
+  <span><GitBranch size={16} strokeWidth={1.85} aria-hidden="true"/>Active control update <strong>{workflow.loading?'Loading…':workflow.error?'Unavailable':label(update)}</strong></span>
   <button type="button" disabled={workflow.loading||Boolean(workflow.error)} onClick={show}>{canManage?'Manage references':'View references'}</button>
   {open&&<WorkspaceDialog title="Approved control references" busy={busy} onClose={()=>{if(!busy)setOpen(false)}}>
    {canManage?<form onSubmit={assign} className="space-y-4"><label className="block text-sm">Reference type<select disabled={busy} value={kind} onChange={e=>{setKind(e.target.value as ReferenceKind);setChoice('')}} className="block w-full border rounded p-2 mt-1"><option value="baseline">Approved baseline</option><option value="update">Active control update</option></select></label>

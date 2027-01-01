@@ -1,19 +1,17 @@
 import {compareScheduleVersions} from './versionBrowser'
 /** Shared navigation rules. Opening a version does not assign/approve a baseline. */
 export const PROJECT_DASHBOARD='/dashboard/overview'
-// File management lives in the library. Never reserve a sidebar column in a work view.
-export const showScheduleSidebar=(path:string)=>path==='/dashboard/schedules'
+// The schedule library is a standalone page, outside the work tabs.
+export const isVersionsPage=(path:string)=>path==='/dashboard/schedules'
 export const PROJECT_TABS=[
  {label:'Dashboard',href:PROJECT_DASHBOARD},
  {label:'Project Tracker',href:'/dashboard/tracker'},
- {label:'Versions & uploads',href:'/dashboard/schedules'},
  {label:'QC & decisions',href:'/dashboard/approval'},
  {label:'Project Controls',href:'/dashboard'},
  {label:'Compare & revisions',href:'/dashboard/changes'}
 ]
 export function workspaceTab(path:string):string|null {
  if(path===PROJECT_DASHBOARD)return 'Dashboard'
- if(path==='/dashboard/schedules')return 'Versions & uploads'
  if(path==='/dashboard/approval'||path.startsWith('/dashboard/approval/'))return 'QC & decisions'
  if(path==='/dashboard/tracker')return 'Project Tracker'
  if(path==='/dashboard/changes')return 'Compare & revisions'

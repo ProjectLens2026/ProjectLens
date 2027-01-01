@@ -72,9 +72,11 @@ resize.start({button:0,preventDefault(){},clientX:520,pointerId:4});h.unmount();
 // Workspace tabs share one routing contract, including nested review pages.
 const browser=load('src/lib/versionBrowser.ts',{'./sourceScheduleDate':{versionDataDate:v=>v.dataDate}})
 const workspace=load('src/lib/projectWorkspace.ts',{'./versionBrowser':browser})
-assert.equal(workspace.PROJECT_TABS.map(t=>t.label).join('|'),'Dashboard|Project Tracker|Versions & uploads|QC & decisions|Project Controls|Compare & revisions')
-for(const tab of workspace.PROJECT_TABS) assert.equal(workspace.showScheduleSidebar(tab.href),tab.href==='/dashboard/schedules')
-for(const path of ['/dashboard/workspace','/dashboard/approval/paths','/dashboard/controls/progress','/dashboard/upload']) assert.equal(workspace.showScheduleSidebar(path),false)
+assert.equal(workspace.PROJECT_TABS.map(t=>t.label).join('|'),'Dashboard|Project Tracker|QC & decisions|Project Controls|Compare & revisions')
+assert.equal(workspace.workspaceTab('/dashboard/schedules'),null)
+assert.equal(workspace.isVersionsPage('/dashboard/schedules'),true)
+for(const tab of workspace.PROJECT_TABS) assert.equal(workspace.isVersionsPage(tab.href),false)
+for(const path of ['/dashboard/workspace','/dashboard/approval/paths','/dashboard/controls/progress','/dashboard/upload']) assert.equal(workspace.isVersionsPage(path),false)
 assert.equal(workspace.workspaceTab('/dashboard/overview'),'Dashboard')
 assert.equal(workspace.workspaceTab('/dashboard/approval/paths'),'QC & decisions')
 assert.equal(workspace.workspaceTab('/dashboard/tracker'),'Project Tracker')
@@ -113,21 +115,17 @@ async function main(){
  await elements(cards,n=>n.type==='button'&&n.props.children==='Open project')[0].props.onClick()
  assert.deepEqual(calls.splice(0),[['project','p'],['version',null],'/dashboard/schedules'])
 
- const sidebarHooks=hooks(),Sidebar=load('src/components/WorkspaceSidebar.tsx',{'react':sidebarHooks.api,'@/lib/workspaceBranding':load('src/lib/workspaceBranding.ts'),'next/link':link,'./ScheduleFolderTree':{default:()=>React.createElement('p',null,'Selected project schedule folders')},'./useSidebarWidth':{default:()=>({width:320,start(){},key(){}})},'./useProjectWorkspace':shared['@/components/useProjectWorkspace'],'@/lib/usePermissions':{usePermissions:()=>({user:{orgId:'org'},isPlatformOwner:false}),roleLabel:x=>x}}).default
- const sidebar=sidebarHooks.render(()=>Sidebar({user:{name:'NJ',company:'Noble',initials:'NJ'}}))
- assert.equal(elements(sidebar,n=>n.type==='aside')[0].props.style.width,320)
- assert.ok(text(sidebar).includes('IAD174')&&text(sidebar).includes('Selected project schedule folders'))
- assert.ok(!text(sidebar).includes('Latest upload DD:'),'The cross-project directory must not be in a project sidebar')
- assert.ok(elements(sidebar,n=>n.props?.role==='separator').length===1)
- assert.ok(elements(sidebar,n=>n.type==='svg').length===1,'Preserve the logo')
+ const layout=fs.readFileSync(path.join(root,'src/app/dashboard/layout.tsx'),'utf8')
+ assert.doesNotMatch(layout, /<WorkspaceSidebar\b/, 'No sidebar column in the project workspace or in Versions')
+ assert.match(layout, /<WorkspaceHeader\b/, 'The shared navigation and branding remain in place')
 
  const workflow={reviews:[],control:{},events:[],loading:false,error:''}
  let downloadedId='', anchor=null
- const schedulesHooks=hooks(),Schedules=load('src/app/dashboard/schedules/page.tsx',{'react':schedulesHooks.api,'next/link':link,'@/components/ScheduleFoldersProvider':{useScheduleFolders:()=>({library:{folders:[],filing:[],can_edit:false},scope:'all',query:'',sort:'newest'})},'@/components/ScheduleFolderTree':stub,'@/components/ScheduleFolderDialog':stub,'@/components/ScheduleVersionActions':stub,'@/components/ScheduleControlReferences':stub,'@/lib/scheduleFolders':{filterFolderVersions:v=>v,folderPath:()=> 'Unfiled',folderForVersion:()=>null},'@/components/ProjectControlBanner':stub,'@/components/useProjectWorkspace':shared['@/components/useProjectWorkspace'],'@/components/useControlWorkflow':{useControlWorkflow:()=>workflow},'@/lib/controlWorkflow':shared['@/lib/controlWorkflow'],'@/components/VersionNavigation':shared['@/components/VersionNavigation'],'@/lib/versionBrowser':browser,'@/lib/supabase/db':{getSavedVersionXerSignedUrl:async(id)=>{downloadedId=id;return {ok:true,signedUrl:'https://example.invalid/original'}}}},{AbortController,fetch:async()=>({ok:true,blob:async()=>new Blob(['original XER bytes'])}),URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},document:{createElement:()=>{anchor={click(){this.clicked=true}};return anchor}},setTimeout:fn=>{fn();return 0}}).default
+ const schedulesHooks=hooks(),Schedules=load('src/app/dashboard/schedules/page.tsx',{'react':schedulesHooks.api,'lucide-react':require('lucide-react'),'@/lib/usePermissions':shared['@/lib/usePermissions'],'@/lib/uploadDestination':{scheduleUploadUrl:()=>'/dashboard/upload'},'next/link':link,'@/components/ScheduleFoldersProvider':{useScheduleFolders:()=>({library:{folders:[],filing:[],can_edit:false},scope:'all',query:'',sort:'newest'})},'@/components/ScheduleFolderTree':stub,'@/components/ScheduleFolderDialog':stub,'@/components/ScheduleVersionActions':stub,'@/components/ScheduleControlReferences':stub,'@/lib/scheduleFolders':{filterFolderVersions:v=>v,folderPath:()=> 'Unfiled',folderForVersion:()=>null},'@/components/ProjectControlBanner':stub,'@/components/useProjectWorkspace':shared['@/components/useProjectWorkspace'],'@/components/useControlWorkflow':{useControlWorkflow:()=>workflow},'@/lib/controlWorkflow':shared['@/lib/controlWorkflow'],'@/components/VersionNavigation':shared['@/components/VersionNavigation'],'@/lib/versionBrowser':browser,'@/lib/supabase/db':{getSavedVersionXerSignedUrl:async(id)=>{downloadedId=id;return {ok:true,signedUrl:'https://example.invalid/original'}}}},{AbortController,fetch:async()=>({ok:true,blob:async()=>new Blob(['original XER bytes'])}),URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},document:{addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:(k,f)=>{if(listeners.get(k)===f)listeners.delete(k)},createElement:()=>{anchor={click(){this.clicked=true}};return anchor}},setTimeout:fn=>{fn();return 0}}).default
  project.versions=[{...version,dataDate:'2026-11-09'}]
  const schedules=schedulesHooks.render(()=>Schedules())
  assert.ok(text(schedules).includes('Review decision')&&text(schedules).includes('Approved')&&text(schedules).includes('Reviewed'))
- elements(schedules,n=>n.type==='button'&&n.props.children==='Evaluate')[0].props.onClick()
+ elements(schedules,n=>n.type==='button'&&n.props.className==='versions-evaluate')[0].props.onClick()
  assert.deepEqual(calls.pop(),['p','v','/dashboard/approval'])
 
  await elements(schedules,n=>typeof n.props?.onDownload==='function')[0].props.onDownload()
@@ -147,7 +145,8 @@ async function main(){
  dashboard=dashboardHooks.render(()=>Dashboard({project,version}))
  assert.ok(text(dashboard).includes('Forecast cost at completion')&&text(dashboard).includes('Not recorded'))
  assert.ok(!text(dashboard).includes('$0'),'Missing costs must not become zero')
- dashboardHooks.unmount();cardHooks.unmount();sidebarHooks.unmount();schedulesHooks.unmount()
+ dashboardHooks.unmount();cardHooks.unmount();schedulesHooks.unmount()
+ assert.equal(listeners.size,0,'Folder menu listeners are removed on leaving Versions')
 
  const decisionHooks=hooks(),rpcCalls=[]
  const Decision=load('src/components/VersionDecisionPanel.tsx',{'react':decisionHooks.api,'@/lib/usePermissions':{usePermissions:()=>({isOwner:true})},'@/lib/supabase/client':{createClient:()=>({rpc:async(name,args)=>{rpcCalls.push({name,args});return {error:null}}})},'@/lib/controlWorkflow':{cloudId:x=>x,decisionLabel:x=>x||'Not recorded',REVIEW_DECISIONS:['APPROVED']},'./useControlWorkflow':{useControlWorkflow:()=>workflow}},{window:{dispatchEvent(){}},Event:class{}}).default
@@ -176,6 +175,6 @@ async function main(){
  assert.ok(approval.indexOf('<VersionDecisionPanel ')<approval.indexOf('Facility type *'),'Decision actions are above the review form')
  assert.ok(approval.includes('<ProjectControlBanner />'))
  assert.ok(approval.includes('PhaseMilestoneReview'),'Preserve the review engine')
- console.log('PASS: source dates and counts, bounded weekly forecast, evidence answers, sidebar drag/keyboard/persistence/cleanup, shared tab routes, paged project cards, guarded project/version opening, visible decision dates, original download wiring and all four project-control views.')
+ console.log('PASS: source dates and counts, bounded weekly forecast, evidence answers, full-width workspace, shared tab routes, paged project cards, guarded project/version opening, visible decision dates, original download wiring and all four project-control views.')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

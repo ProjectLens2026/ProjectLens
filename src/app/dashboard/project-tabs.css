@@ -28,7 +28,6 @@
 .workspace-header .project-switch>span{white-space:nowrap}
 .workspace-header .project-upload{background:#1766e8;color:white;font-size:13px;font-weight:600;white-space:nowrap;border-radius:6px;line-height:20px;padding:6px 13px}
 .workspace-header .project-upload:hover{background:#0a55cc}
-.workspace-header .project-library-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 20px;overflow-wrap:anywhere}
 .workspace-header nav[aria-label="Project workspace"]{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:5px clamp(10px,1.45vw,26px) 0;background:#fff;gap:5px;border-bottom:1px solid #c1cfdf}
 .workspace-header nav[aria-label="Project workspace"] a{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;gap:8px;color:#374f6b;padding:10px 15px;font-size:14px;font-weight:550;background:white;margin:0;border:0;border-radius:7px 7px 0 0;white-space:nowrap}
 .workspace-header nav[aria-label="Project workspace"] a:hover{background:#eaf2ff;color:#154eb4}
@@ -43,7 +42,6 @@
 .workspace-sidebar>nav[aria-label="Account tools"] a:hover{background:#1d3c5b;border-radius:6px;color:white}
 .workspace-body .app-main :where(.pt-root,.versions-page,.overview-root,.sw-root) h1{letter-spacing:-.035em;color:#142d49}
 @media(min-width:768px){
- .workspace-header .project-topbar[data-library=true] .project-logo{display:none}
  .workspace-header .project-topbar[data-library=false] .project-breadcrumb{border-left:1px solid #37536d;padding-left:18px}
 }
 @media(max-width:1150px){
@@ -62,11 +60,44 @@
  .workspace-header .project-switch{order:3;flex-basis:100%;gap:10px;padding-bottom:2px}
  .workspace-header .project-switch label{flex:1}
  .workspace-header .project-switch select{width:100%;max-width:100%;padding:5px}
- .workspace-header .project-library-heading{padding:6px 12px}
- .workspace-header .project-library-heading p{display:none}
  .workspace-header .project-company{max-width:35vw;font-size:11px}
  .workspace-header .project-upload{padding:6px 9px;font-size:12px}
  .workspace-header nav[aria-label="Project workspace"] a{padding:9px;font-size:12px}
 }
 @media(max-width:550px){.workspace-header .project-logo>span{display:none}.workspace-header .project-company{max-width:50vw}}
 @media(max-height:620px){.workspace-header{max-height:44vh;overflow-y:auto}.workspace-sidebar>nav[aria-label="Account tools"]{max-height:29vh;overflow-y:auto}}
+
+/* The standalone schedule library uses one full-width header. */
+.workspace-header:has(>.project-topbar[data-library=true]){border-bottom:0}
+.workspace-header>.project-topbar[data-library=true]:first-child{
+  font:14px/normal CPMVersions,"Open Sans",Arial,sans-serif;
+  gap:23px;min-height:57px;padding:0 30px;color:white;background:#102d4b
+}
+.workspace-header [data-library=true] .project-logo{font-weight:750;font-size:20px;letter-spacing:-.65px}
+.workspace-header [data-library=true] .project-logo span span{color:#70adff}
+.workspace-header [data-library=true] .project-breadcrumb{border-left:1px solid #45617e;padding-left:22px;gap:12px}
+.workspace-header [data-library=true] .project-breadcrumb>a:first-child{color:#d2e5fa}
+.workspace-header [data-library=true] .project-breadcrumb svg{color:#809dbb;flex:none}
+.workspace-header>.project-topbar[data-library=true]>.versions-company{
+  color:#c8daed;font-size:13px;margin-left:auto;padding-right:20px;max-width:36vw;
+  border-right:1px solid #44617d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.workspace-header [data-library=true] .versions-company+.project-account{margin-left:-4px}
+.workspace-header [data-library=true] .project-account summary{
+ display:flex;align-items:center;gap:10px;color:#f5f9ff
+}
+.workspace-header [data-library=true] .project-account summary span{overflow:hidden;text-overflow:ellipsis}
+.workspace-header [data-library=true] .project-account summary svg{flex:none}
+.workspace-header [data-library=true] .project-account summary::after{display:none}
+.workspace-header [data-library=true] .project-account[open] summary svg{transform:rotate(180deg)}
+@media(max-width:1050px){
+ .workspace-header [data-library=true] .versions-company{display:none}
+ .workspace-header [data-library=true] .versions-company+.project-account{margin-left:auto}
+ .workspace-header>.project-topbar[data-library=true]:first-child{padding:0 16px;gap:14px}
+ .workspace-header [data-library=true] .project-account summary{max-width:28vw}
+}
+@media(max-width:767px){
+ .workspace-header>.project-topbar[data-library=true]:first-child{flex-wrap:nowrap;min-height:50px;gap:10px;padding:0 12px}
+ .workspace-header [data-library=true] .project-breadcrumb{gap:5px;padding-left:10px}
+ .workspace-header [data-library=true] .project-account summary{font-size:12px;gap:4px;max-width:25vw}
+}

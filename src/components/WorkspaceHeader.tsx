@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {ChevronDown, ChevronRight} from 'lucide-react'
 import {workspaceAccountLabel} from '@/lib/workspaceBranding'
 import ProjectControlBanner from './ProjectControlBanner'
 import {useScheduleFolders} from './ScheduleFoldersProvider'
@@ -7,7 +8,7 @@ import {scheduleUploadUrl} from '@/lib/uploadDestination'
 import Link from 'next/link'
 import {usePathname,useRouter} from 'next/navigation'
 import {useProjectWorkspace} from './useProjectWorkspace'
-import {PROJECT_DASHBOARD,PROJECT_TABS,showScheduleSidebar,workspaceTab,workspaceIdentity} from '@/lib/projectWorkspace'
+import {PROJECT_DASHBOARD,PROJECT_TABS,isVersionsPage,workspaceTab,workspaceIdentity} from '@/lib/projectWorkspace'
 import {compareScheduleVersions,scheduleDataDate,browserDate} from '@/lib/versionBrowser'
 import {useVersionNavigation} from './VersionNavigation'
 import {usePermissions} from '@/lib/usePermissions'
@@ -17,7 +18,7 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
  const path=usePathname(),router=useRouter(),state=useProjectWorkspace(),navigation=useVersionNavigation(),permissions=usePermissions(),[error,setError]=useState('')
  const portfolio=path==='/dashboard/workspace',identity=permissions.user
  const {project}=state,tab=workspaceTab(path),info=project?workspaceIdentity(project):null
- const dashboard=path===PROJECT_DASHBOARD, library=showScheduleSidebar(path)
+ const dashboard=path===PROJECT_DASHBOARD, library=isVersionsPage(path)
  const tabBar=useRef<HTMLElement>(null)
  useEffect(()=>{
    const nav=tabBar.current
@@ -65,9 +66,10 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
            title={project?`Versions & uploads · ${project.name||projectName}`:projectName}
            aria-label={project?`${projectName} – Versions & uploads`:projectName}>{projectName}</Link>
        </>}
-       {!tab&&project&&<Link className="project-name" href="/dashboard/schedules">Versions &amp; uploads</Link>}
+       {library&&<><ChevronRight size={15} strokeWidth={1.85} aria-hidden="true"/><strong className="project-name" aria-current="page">{projectName}</strong></>}
+       {!tab&&!library&&project&&<Link className="project-name" href="/dashboard/schedules">Versions &amp; uploads</Link>}
      </div>}
-     {tab&&!library&&<div className="project-switch">
+     {tab&&<div className="project-switch">
        <label><span>Selected version</span>
          <select aria-label="Showing schedule version" disabled={navigation.opening||!project||!versions.length} value={version?.id||''}
            onChange={e=>project&&e.target.value&&navigation.request(project.id,e.target.value,path)}>
@@ -80,8 +82,9 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
        <span>Data date: {version?browserDate(scheduleDataDate(version)):'Not reported'}</span>
        {upload}
      </div>}
+     {library&&organization&&<span className="versions-company" title={organization}>{organization}</span>}
      <details key={path} className="project-account">
-       <summary>{workspaceAccountLabel(user,permissions.isPlatformOwner)}</summary>
+       <summary>{library?<><span>{workspaceAccountLabel(user,permissions.isPlatformOwner)}</span><ChevronDown size={14} strokeWidth={1.85} aria-hidden="true"/></>:workspaceAccountLabel(user,permissions.isPlatformOwner)}</summary>
        <div>
          {organization&&<strong>{organization}</strong>}
          {accountLinks.map(([label,href])=><Link className="block p-2" key={href} href={href}>{label}</Link>)}
@@ -91,11 +94,6 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
      </details>
    </div>
    {tab&&<>
-     {library&&<div className="project-library-heading">
-       <div><h1 className="text-lg font-bold">{projectName}</h1>
-       {info&&<p className="text-xs text-slate-500">Address: {info.address} · Stage: {info.stage} · {info.status}</p>}</div>
-       {upload}
-     </div>}
      <nav ref={tabBar} aria-label="Project workspace">
        {PROJECT_TABS.map(t=><Link key={t.href} href={t.href} aria-current={tab===t.label?'page':undefined}>{t.label}</Link>)}
      </nav>
@@ -103,6 +101,6 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
        {[['Project Pulse','/dashboard'],['Detailed analysis','/dashboard/lens'],['Period progress','/dashboard/controls/progress'],['Control tools','/dashboard/controls'],['Reports','/dashboard/reports'],['Project setup','/dashboard/project-setup']].map(([label,href])=><Link href={href} key={href} className="text-blue-700">{label}</Link>)}
      </nav>}
    </>}
-   {tab&&!dashboard&&!library&&path!=='/dashboard/tracker'&&<ProjectControlBanner compact />}
+   {tab&&!dashboard&&path!=='/dashboard/tracker'&&<ProjectControlBanner compact />}
  </header>
 }
