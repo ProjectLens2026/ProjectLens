@@ -282,3 +282,78 @@ assert.deepEqual(ids(view(flat(sort('code:trade', 'native')))), ['a', 'e', 'b', 
 console.log(
   'PASS Sort and Group, WBS levels, codes, date intervals, float, stable multi-sort, trace integrity, stale layouts and exports',
 )
+
+// A moving week follows the viewer's calendar. A picked week stays put.
+const sunday = '2027-01-03'
+const monday = '2027-01-04'
+const thisWeek = { kind: 'thisWeek' }
+const fixedWeek = { kind: 'week', from: sunday }
+const firstWeek = { from: '2026-12-28', to: sunday }
+const range = (from, to) => ({ kind: 'range', from, to })
+const on = (from) => ({ kind: 'date', from })
+assert.deepEqual(m.finishBounds(thisWeek, sunday), firstWeek)
+assert.deepEqual(m.finishBounds(fixedWeek, monday), firstWeek)
+assert.deepEqual(m.finishBounds(thisWeek, monday), { from: monday, to: '2027-01-10' })
+assert.deepEqual(m.finishBounds({ kind: 'week', from: '2027-03-14' }, monday), {
+  from: '2027-03-08',
+  to: '2027-03-14',
+})
+assert.deepEqual(m.finishBounds(on('2028-02-29'), monday), { from: '2028-02-29', to: '2028-02-29' })
+for (const invalid of [on(''), on('2027-02-29'), range(monday, sunday), range(sunday, '')]) {
+  assert.equal(m.finishBounds(invalid, sunday), null)
+}
+const dated = (settings, localDate = sunday, input = source) => m.arrange(input, cells, fields, settings, localDate)
+const rolling = m.readOrder({ ...flat(sort('finish')), finishDates: [thisWeek] })
+assert.deepEqual(ids(dated(rolling)), ['d', 'a'])
+assert.deepEqual(ids(dated(rolling, monday)), ['c', 'b', 'e'])
+assert.deepEqual(ids(dated({ ...rolling, finishDates: [fixedWeek] }, monday)), ['d', 'a'])
+// Include both endpoints, finish-only milestones and no start-only or undated rows.
+assert.deepEqual(ids(dated({ ...rolling, finishDates: [range(sunday, monday)] })), ['a', 'c'])
+const union = { ...rolling, finishDates: [thisWeek, range(sunday, monday), on('2027-01-07')] }
+assert.deepEqual(ids(dated(union)), ['d', 'a', 'c', 'e'])
+assert.equal(dated(union).count, 4)
+
+// The WBS scope is independent of the visible headings. Apply it to the
+// existing column-filtered result, keeping the saved sort and group order.
+const narrowed = columns.visibleOutput(source, cells, { rules: [{ key: 'tf', op: '<', value: '0', end: '' }] })
+const weekly = group('finish', { period: 'Week' })
+const scoped = m.readOrder(
+  JSON.parse(
+    JSON.stringify({
+      ...groupBy(weekly, group('wbs', { level: 2 }), group('code:trade')),
+      branch: ['r', 'a'],
+      sorts: [sort('tf'), sort('finish')],
+      finishDates: [thisWeek, on('2027-01-06'), on('2027-01-07')],
+    }),
+  ),
+)
+const result = dated(scoped, sunday, narrowed)
+assert.deepEqual(ids(result), ['a', 'e'])
+assert.equal(result.count, 2)
+assert.deepEqual(
+  result.groups.filter((g) => g.depth === 0).map((g) => g.size),
+  [1, 1],
+)
+assert(names(result).includes('A work') && names(result).includes('Welding'))
+const noHeadings = { ...scoped, groups: scoped.groups.filter((g) => g.key !== 'wbs') }
+const noTree = dated(noHeadings, sunday, narrowed)
+assert.deepEqual(ids(noTree), ids(result))
+assert(!names(noTree).includes('A work') && names(noTree).includes('Welding'))
+const exported = m.groupedExport(noTree, cells, cols, noHeadings)
+assert.deepEqual(
+  exported.rows.map((r) => r.id),
+  ids(result),
+)
+assert(exported.rows.every((v) => v.$group.includes('Finish') && !v.$group.includes('WBS')))
+
+// The same child ID appears in two different branches. Match all ancestors.
+assert.deepEqual(ids(view({ ...flat(), branch: ['r', 'z'] })), ['c', 'd'])
+assert.deepEqual(ids(view({ ...flat(), branch: ['r', 'a', 'b1'] })), ['a', 'e'])
+assert.equal(view({ ...flat(), branch: ['r', 'removed'] }).count, 0)
+const trace = dated({ ...m.basic(), finishDates: [on(monday)] })
+assert.deepEqual(ids(trace), ['c', 'c'])
+assert.equal(trace.count, 1)
+assert(trace.groups.every((g) => !g.linked))
+assert.deepEqual(ids(dated({ ...m.basic(), finishDates: [on('2027-01-01')] })), [])
+assert.equal(snapshot(), before)
+console.log('PASS Combined finish dates, WBS scope, saved preferences, filtered paths and exports')

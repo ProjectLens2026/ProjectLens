@@ -74,7 +74,7 @@ function readPrefs(key: string) {
   } catch {}
   return result
 }
-export function useColumnView(p: DashboardSource, data: Data, source: Output, table: boolean) {
+export function useColumnView(p: DashboardSource, data: Data, source: Output, table: boolean, localDate: string) {
   const storage = p.actor?.id ? 'cpmreview:columns:v1:' + JSON.stringify([p.actor.id, p.project.id]) : ''
   const [prefs, setPrefs] = useState(blankPrefs),
     [query, setQuery] = useState<ColumnQuery>(clearColumns)
@@ -217,8 +217,8 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
     [order, query.sort],
   )
   const result = useMemo(
-    () => applyOrder(visibleOutput(view, cells, { rules: query.rules }), cells, fields, activeOrder),
-    [view, cells, query.rules, fields, activeOrder],
+    () => applyOrder(visibleOutput(view, cells, { rules: query.rules }), cells, fields, activeOrder, localDate),
+    [view, cells, query.rules, fields, activeOrder, localDate],
   )
   function arrange(next: Arrangement) {
     let clean = readOrder(next)
@@ -232,7 +232,7 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
       clean.sorts[0].key === 'finish' &&
       clean.sorts[0].order === 'asc'
     )
-      clean = basic()
+      clean = { ...basic(), branch: clean.branch, finishDates: clean.finishDates, hiddenWbs: clean.hiddenWbs }
     setPrefs((prev) => ({
       ...prev,
       current: leavingAll ? { ...layout, allActivities: undefined } : prev.current,
@@ -312,6 +312,7 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
     report,
     cells,
     dd: data.dataDate,
+    localDate,
     pinned: frozenCount(layout),
     resize,
     query,
@@ -406,6 +407,8 @@ function LayoutPicker({ grid, close }: { grid: Grid; close: () => void }) {
           (!l.layout.allActivities ||
             (grid.whole &&
               grid.layout.allActivities &&
+              !grid.order.finishDates?.length &&
+              !grid.order.branch &&
               !grid.query.rules.length &&
               !grid.query.sort &&
               grid.order.mode === 'list' &&

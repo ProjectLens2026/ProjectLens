@@ -49,7 +49,7 @@ export default function PortfolioWorkspace(){
   <div className="portfolio-heading">
    <h1>Portfolio <span>{Number(groups.total_count).toLocaleString()} projects</span></h1>
    <div className="portfolio-heading-actions">
-    <Link href="/dashboard/projects">Manage projects</Link>
+    <Link href="/dashboard/projects">Manage projects</Link><a href="/enterprise-preview.html#admin" target="_blank" rel="noopener noreferrer" aria-label="Enterprise preview (sample data, opens in a new tab)" style={{display:"inline-flex",alignItems:"center",marginInlineStart:12,padding:"6px 10px",border:"1px solid #cbd9ea",borderRadius:5,background:"#fff",color:"#145abd",fontSize:13,fontWeight:600,whiteSpace:"nowrap",textDecoration:"none",verticalAlign:"middle"}}>Enterprise preview ↗</a>
    </div>
   </div>
   <section className="portfolio-group-section" aria-label="Companies and programs">

@@ -1,8 +1,11 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Layers, Plus, X } from 'lucide-react'
 import {
   basic,
+  branchOptions,
+  finishBounds,
+  type FinishDate,
   makeGroup,
   periods,
   floatKey,
@@ -14,6 +17,7 @@ import {
   type Fields,
   type Field,
 } from '../lib/filterSortGroup'
+import { pretty } from '../lib/filtersModel'
 import type { Grid } from './FilterColumns'
 
 export function ArrangeButton({ grid }: { grid: Grid }) {
@@ -28,9 +32,26 @@ export function ArrangeButton({ grid }: { grid: Grid }) {
 function label(fields: Fields, key: string) {
   return fields.get(key)?.label || key.replace(/^code:/, '') + ' (unavailable)'
 }
+const describe = (date: FinishDate, today: string) => {
+  const span = finishBounds(date, today)
+  if (!span) return ''
+  return (
+    (date.kind === 'thisWeek' ? 'This week · ' : '') +
+    pretty(span.from, true) +
+    (span.from === span.to ? '' : ' – ' + pretty(span.to, true))
+  )
+}
 export function ArrangementInfo({ grid }: { grid: Grid }) {
   const { order, fields } = grid
-  if (order.mode === 'default' && !order.whole && !order.sorts.length) return null
+  const dates = order.finishDates || []
+  const branch = useMemo<string>(
+    () =>
+      order.branch ? branchOptions(grid.dimensions.wbs).get(JSON.stringify(order.branch)) || 'Unavailable branch' : '',
+    [grid.dimensions.wbs, order.branch],
+  )
+  if (order.mode === 'default' && !order.whole && !order.sorts.length && !dates.length && !branch) return null
+  const scope = { ...grid.activeOrder, whole: grid.variance ? grid.allProject : order.whole }
+
   const parts = order.groups.map(
     (g) =>
       label(fields, g.key) +
@@ -52,7 +73,38 @@ export function ArrangementInfo({ grid }: { grid: Grid }) {
               : 'Default grouping'}
       </button>
       {sort.length > 0 && <span>Sorted by {sort.join(', ')}</span>}
-      <button onClick={() => grid.arrange({ ...basic(), whole: grid.variance && grid.allProject })}>
+      {dates.map((d, i) => (
+        <button
+          key={i}
+          className="sg-applied"
+          aria-label={'Remove finish filter ' + (i + 1)}
+          onClick={() => grid.arrange({ ...scope, finishDates: dates.filter((_, j) => i !== j) })}
+        >
+          Finish · {describe(d, grid.localDate)}
+          <X size={13} />
+        </button>
+      ))}
+      {branch && (
+        <button
+          className="sg-applied"
+          aria-label="Clear WBS branch"
+          title={branch}
+          onClick={() => grid.arrange({ ...scope, branch: undefined })}
+        >
+          WBS · {branch}
+          <X size={13} />
+        </button>
+      )}
+      <button
+        onClick={() =>
+          grid.arrange({
+            ...basic(),
+            whole: grid.variance && grid.allProject,
+            finishDates: order.finishDates,
+            branch: order.branch,
+          })
+        }
+      >
         Restore default order
       </button>
     </div>
@@ -149,6 +201,108 @@ const moved = <T,>(items: T[], i: number, delta: number) => {
   next.splice(i + delta, 0, ...next.splice(i, 1))
   return next
 }
+
+function DateChoices({
+  dates,
+  localDate,
+  change,
+}: {
+  dates: FinishDate[]
+  localDate: string
+  change: (dates: FinishDate[]) => void
+}) {
+  const rolling = dates.some((d) => d.kind === 'thisWeek')
+  const remove = (i: number) => change(dates.filter((_, j) => i !== j))
+  const update = (i: number, rule: FinishDate) => change(dates.map((d, j) => (i === j ? rule : d)))
+  const fixed = dates.filter((d) => d.kind !== 'thisWeek')
+  return (
+    <section className="sg-dates" aria-label="Finish dates">
+      <div className="sg-title">
+        <h3>Finish dates</h3>
+        <label title={describe({ kind: 'thisWeek' }, localDate)}>
+          <input
+            type="checkbox"
+            checked={rolling}
+            onChange={() => change(rolling ? fixed : [...fixed, { kind: 'thisWeek' }])}
+          />
+          Finish this week
+        </label>
+        <button onClick={() => change([...dates, { kind: 'date', from: '' }])}>
+          <Plus size={15} />
+          Add date
+        </button>
+      </div>
+      {dates.map((d, i) => {
+        const name = 'Finish ' + (i + 1)
+        if (d.kind === 'thisWeek')
+          return (
+            <div className="sg-time" key="week">
+              <span>{describe(d, localDate)} · Mon–Sun</span>
+            </div>
+          )
+        const bounds = finishBounds(d, localDate)
+        return (
+          <div className="sg-time" key={i}>
+            <select
+              className="flx-field"
+              aria-label={name + ' option'}
+              value={d.kind}
+              onChange={(e) => {
+                const kind = e.target.value
+                update(
+                  i,
+                  kind === 'range'
+                    ? { kind, from: d.from, to: d.from }
+                    : { kind: kind === 'week' ? 'week' : 'date', from: d.from },
+                )
+              }}
+            >
+              <option value="date">On date</option>
+              <option value="week">Week of</option>
+              <option value="range">Date range</option>
+            </select>
+            <input
+              className="flx-field"
+              type="date"
+              aria-label={name + ' date'}
+              value={d.from}
+              onChange={(e) => update(i, { ...d, from: e.target.value })}
+            />
+            {d.kind === 'range' && (
+              <>
+                <span>through</span>
+                <input
+                  type="date"
+                  className="flx-field"
+                  aria-label={name + ' through'}
+                  min={d.from}
+                  value={d.to}
+                  onChange={(e) => update(i, { ...d, to: e.target.value })}
+                />
+              </>
+            )}
+            {bounds && d.kind === 'week' && <span>{describe(d, localDate)}</span>}
+            <button aria-label={'Remove finish date ' + (i + 1)} onClick={() => remove(i)}>
+              <X size={16} />
+            </button>
+          </div>
+        )
+      })}
+      {dates.length > 0 && (
+        <div className="sg-caption">
+          {dates.some((d) => !finishBounds(d, localDate)) ? (
+            <span role="alert">Choose a valid date or range. The end must be on or after the start.</span>
+          ) : dates.length > 1 ? (
+            'A finish can match any selected date. Other filters still apply.'
+          ) : (
+            'Only activities with a matching finish are shown. Other filters still apply.'
+          )}
+          <button onClick={() => change([])}>Clear dates</button>
+        </div>
+      )}
+    </section>
+  )
+}
 export function SortGroupDialog({ grid, close }: { grid: Grid; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -184,14 +338,44 @@ export function SortGroupDialog({ grid, close }: { grid: Grid; close: () => void
   ])
   const nextSort = next(sortsUsed, ['finish', 'tf', 'start', 'code'])
   const set = (patch: Partial<Arrangement>) => change((old) => ({ ...old, ...patch }))
-  const group = (groups: GroupRule[]) => set({ mode: groups.length ? 'groups' : 'list', groups })
+  const dates = s.finishDates || []
+  const invalid = dates.some((d) => !finishBounds(d, grid.localDate))
+  const branches = useMemo(() => branchOptions(grid.dimensions.wbs), [grid.dimensions.wbs])
+  const branch = s.branch ? JSON.stringify(s.branch) : ''
+  const missingBranch = !!branch && !branches.has(branch)
+  const group = (groups: GroupRule[], patch: Partial<Arrangement> = {}) => {
+    const index = display.findIndex((g) => g.key === 'wbs')
+    const hiddenWbs = groups.some((g) => g.key === 'wbs')
+      ? undefined
+      : index < 0
+        ? s.hiddenWbs
+        : { rule: display[index], index }
+    set({ mode: groups.length ? 'groups' : 'list', groups, hiddenWbs, ...patch })
+  }
+  const float = groupsUsed.includes('floatPath')
+  const byWeek = display.some((g) => g.key === 'finish' && g.period === 'Week')
+  const toggle = (key: 'finish' | 'floatPath') => {
+    if (key === 'finish' ? byWeek : float) {
+      group(display.filter((g) => g.key !== key))
+      return
+    }
+    const old = display.find((g) => g.key === key)
+    const updated = { ...(old || makeGroup(key)), ...(key === 'finish' ? { period: 'Week' as const } : {}) }
+    const sortKey = key === 'finish' ? 'finish' : 'floatOrder'
+    group(old ? display.map((g) => (g.key === key ? updated : g)) : [...display, updated], {
+      sorts: sortsUsed.includes(sortKey) ? sorts : [...sorts, { key: sortKey, order: 'asc' }],
+    })
+  }
   const update = (i: number, change: Partial<GroupRule>) =>
     group(display.map((v, j) => (i === j ? { ...v, ...change } : v)))
   const updateSort = (i: number, change: Partial<SortRule>) =>
     set({ sorts: sorts.map((v, j) => (i === j ? { ...v, ...change } : v)) })
   const active = grid.planned ? grid.view.count : s.whole ? grid.totalCount : grid.source.count
   function toggleWbs() {
-    group(hasWbs ? display.filter((g) => g.key !== 'wbs') : [makeGroup('wbs'), ...display])
+    if (hasWbs) return group(display.filter((g) => g.key !== 'wbs'))
+    const restored = display.slice()
+    restored.splice(s.hiddenWbs?.index ?? 0, 0, s.hiddenWbs?.rule ?? makeGroup('wbs'))
+    group(restored)
   }
   return (
     <dialog
@@ -231,37 +415,62 @@ export function SortGroupDialog({ grid, close }: { grid: Grid; close: () => void
             )}
             <span>
               {active.toLocaleString()} {active === 1 ? 'activity' : 'activities'}
-              {grid.query.rules.length ? ' before column filters' : ''}
+              {grid.query.rules.length || dates.length || branch ? ' before column, date and WBS filters' : ''}
             </span>
           </div>
           <div className="sg-presets" aria-label="Grouping shortcuts">
-            <button aria-pressed={s.mode === 'list'} onClick={() => group([])}>
+            <button
+              aria-pressed={s.mode === 'list'}
+              onClick={() => group([])}
+              title="Remove group headings and keep the filters and sort order"
+            >
               Activities only
             </button>
-            <button aria-pressed={hasWbs && display.length === 1} onClick={() => group([makeGroup('wbs')])}>
+            <button aria-pressed={hasWbs} disabled={!hasWbs && display.length >= 20} onClick={toggleWbs}>
               WBS hierarchy
             </button>
-            <button
-              aria-pressed={groups.length === 1 && groups[0].key === 'floatPath'}
-              onClick={() =>
-                set({ mode: 'groups', groups: [makeGroup('floatPath')], sorts: [{ key: 'floatOrder', order: 'asc' }] })
-              }
-            >
+            <button aria-pressed={float} disabled={!float && display.length >= 20} onClick={() => toggle('floatPath')}>
               Float path
             </button>
             <button
-              aria-pressed={groups.length === 1 && groups[0].key === 'finish' && groups[0].period === 'Week'}
-              onClick={() =>
-                set({
-                  mode: 'groups',
-                  groups: [{ ...makeGroup('finish'), period: 'Week' }],
-                  sorts: [{ key: 'finish', order: 'asc' }],
-                })
-              }
+              aria-pressed={byWeek}
+              disabled={!groupsUsed.includes('finish') && display.length >= 20}
+              onClick={() => toggle('finish')}
+              title="Group finishes into Monday–Sunday weeks. Use Finish dates to limit the results."
             >
               Finish by week
             </button>
           </div>
+          <DateChoices dates={dates} localDate={grid.localDate} change={(finishDates) => set({ finishDates })} />
+          {(branches.size > 0 || branch) && (
+            <div className="sg-branch">
+              <label>
+                WBS branch
+                <select
+                  className="flx-field"
+                  value={branch}
+                  onChange={(e) => set({ branch: e.target.value ? JSON.parse(e.target.value) : undefined })}
+                >
+                  <option value="">All branches</option>
+                  {missingBranch && (
+                    <option disabled value={branch}>
+                      Unavailable branch
+                    </option>
+                  )}
+                  {Array.from(branches.entries()).map(([k, v]) => (
+                    <option value={k} key={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {missingBranch ? (
+                <span role="alert">Choose an available WBS branch.</span>
+              ) : (
+                <span>Includes lower levels, even with WBS headings hidden.</span>
+              )}
+            </div>
+          )}
           <section>
             <div className="sg-title">
               <h3>Group by</h3>
@@ -480,7 +689,7 @@ export function SortGroupDialog({ grid, close }: { grid: Grid; close: () => void
           </button>
           <button
             className="flx-btn flx-pri"
-            disabled={!!missing.length}
+            disabled={!!missing.length || invalid || missingBranch}
             onClick={() => {
               const next = implicit ? { ...s, groups: display, mode: 'groups' as const } : s
               grid.arrange({ ...next, whole: !grid.planned && next.whole })

@@ -1,12 +1,19 @@
 import { catalog, showValue, type Column, type ValueMap, type ValueRow, type Cell } from './filterColumns'
-import { day, iso, pretty, type Task, type Group, type Output } from './filtersModel'
+import { day, iso, pretty, period, today, type Task, type Group, type Output } from './filtersModel'
 import type { Dimension, Band } from './filterDimensions'
 
 export type Direction = 'asc' | 'desc' | 'native'
 export type Period = 'Day' | 'Week' | 'Month' | 'Quarter' | 'Year'
 export type SortRule = { key: string; order: Direction }
 export type GroupRule = SortRule & { level: number; parents: boolean; period: Period; sign: boolean }
+export type FinishDate =
+  | { kind: 'thisWeek' }
+  | { kind: 'date' | 'week'; from: string }
+  | { kind: 'range'; from: string; to: string }
 export type Arrangement = {
+  finishDates?: FinishDate[]
+  branch?: string[]
+  hiddenWbs?: { rule: GroupRule; index: number }
   mode: 'default' | 'list' | 'groups'
   whole: boolean
   groups: GroupRule[]
@@ -57,6 +64,37 @@ export function makeFields(wbs: Dimension, codes: Dimension[], planned: boolean,
   return fields
 }
 const good = (x: unknown): x is string => typeof x === 'string' && !!x.trim() && x.length <= 1024
+
+const validDate = (s: string) =>
+  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && s >= '0001-01-01' && iso(day(s)) === s
+export function finishBounds(rule: FinishDate, localDate: string) {
+  if (!rule) return null
+  const from = rule.kind === 'thisWeek' ? localDate : rule.from
+  if (!validDate(from)) return null
+  if (rule.kind === 'date') return { from, to: from }
+  if (rule.kind === 'range') return validDate(rule.to) && rule.to >= from ? { from, to: rule.to } : null
+  if (rule.kind !== 'week' && rule.kind !== 'thisWeek') return null
+  const start = day(from)
+  const monday = start - ((new Date(start * 86400000).getUTCDay() + 6) % 7)
+  const ends = iso(monday + 6)
+  return validDate(ends) ? { from: iso(monday), to: ends } : null
+}
+export function branchOptions(wbs: Dimension): Map<string, string> {
+  const branches = new Map<string, string>()
+  wbs.paths.forEach((path) => {
+    const ids: string[] = [],
+      labels: string[] = []
+    for (const band of path) {
+      ids.push(band.id)
+      labels.push(band.label)
+      const key = JSON.stringify(ids)
+      if (!branches.has(key)) branches.set(key, labels.join(' / '))
+    }
+  })
+  const entries = Array.from(branches.entries())
+  return new Map<string, string>(entries.sort(([, a], [, b]) => collator.compare(a, b)))
+}
+
 export function readOrder(raw: unknown): Arrangement {
   const a = raw as Partial<Arrangement> | undefined
   if (!a) return basic()
@@ -83,7 +121,30 @@ export function readOrder(raw: unknown): Arrangement {
   }
   const groups = clean(a.groups).slice(0, 20),
     mode = a.mode === 'groups' && groups.length ? 'groups' : a.mode === 'list' ? 'list' : 'default'
+  const branch = Array.isArray(a.branch) && a.branch.length && a.branch.every(good) ? a.branch.slice() : undefined
+  const finishDates: FinishDate[] = []
+  if (Array.isArray(a.finishDates)) {
+    for (const f of a.finishDates) {
+      if (f?.kind === 'thisWeek') {
+        if (!finishDates.some((d) => d.kind === 'thisWeek')) finishDates.push({ kind: 'thisWeek' })
+      } else if (finishBounds(f, ''))
+        finishDates.push(
+          f.kind === 'range' ? { kind: 'range', from: f.from, to: f.to } : { kind: f.kind, from: f.from },
+        )
+    }
+  }
+  const hidden = a.hiddenWbs
+  const cached =
+    hidden?.rule?.key === 'wbs' &&
+    Number.isInteger(hidden.index) &&
+    hidden.index >= 0 &&
+    !groups.some((g) => g.key === 'wbs')
+      ? { index: hidden.index, rule: clean([hidden.rule])[0] }
+      : undefined
   return {
+    ...(branch ? { branch } : {}),
+    ...(finishDates.length ? { finishDates } : {}),
+    ...(cached ? { hiddenWbs: cached } : {}),
     mode,
     groups: mode === 'groups' ? groups : [],
     sorts: clean(a.sorts).map(({ key, order }) => ({ key, order })),
@@ -231,7 +292,61 @@ function accumulate(n: Node, t: Task) {
 export function unavailable(a: Arrangement, fields: Fields) {
   return Array.from(new Set([...a.groups, ...a.sorts].filter((r) => !fields.has(r.key)).map((r) => r.key)))
 }
-export function arrange(source: Output, values: ValueMap, fields: Fields, settings: Arrangement): Output {
+
+// Finish selections form a union. Restrict that union to the chosen WBS
+// subtree and the existing filter result before deriving any group totals.
+export function restrictRows(
+  source: Output,
+  wbs: Dimension | undefined,
+  settings: Arrangement,
+  localDate: string,
+): Output {
+  const { branch, finishDates = [] } = settings
+  if (!branch?.length && !finishDates.length) return source
+  const bounds = finishDates.map((d) => finishBounds(d, localDate))
+  function matches(t: Task) {
+    if (branch?.length) {
+      const path = wbs?.paths.get(t.id)
+      if (!path || !branch.every((id, i) => path[i]?.id === id)) return false
+    }
+    return !bounds.length || (!!t.finish && bounds.some((b) => b && t.finish >= b.from && t.finish <= b.to))
+  }
+  const found = new Map<string, Task>()
+  let shortened = false
+  const groups = source.groups
+    .map((g) => {
+      const rows = g.rows.filter(matches)
+      for (const t of rows) found.set(t.id, t)
+      if (rows.length === g.rows.length) return g
+      if (g.linked && rows.length) shortened = true
+      return { ...g, rows, linked: false, tf: undefined }
+    })
+    .filter((g) => g.rows.length)
+  const notice = [source.notice]
+  if (shortened) notice.push('Only matching activities are visible. Links on partial paths are hidden.')
+  if (branch?.length && !found.size && (!wbs || !branchOptions(wbs).has(JSON.stringify(branch))))
+    notice.push('The saved WBS branch is unavailable. Select another branch or clear the WBS filter.')
+  const desc = source.trace
+    ? source.desc.replace(/\d+ paths?$/, groups.length + (groups.length === 1 ? ' path' : ' paths'))
+    : source.desc
+  return {
+    ...source,
+    ...period(Array.from(found.values())),
+    groups,
+    desc,
+    notice: notice.filter(Boolean).join(' '),
+    count: found.size,
+  }
+}
+export function arrange(
+  input: Output,
+  values: ValueMap,
+  fields: Fields,
+  settings: Arrangement,
+  localDate = today(),
+): Output {
+  const source = restrictRows(input, fields.get('wbs')?.dim, settings, localDate)
+
   const { mode, sorts, groups } = settings
   const absent = unavailable(settings, fields)
   const valid = groups.filter((g) => fields.has(g.key))

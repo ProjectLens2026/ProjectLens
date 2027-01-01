@@ -482,7 +482,7 @@ function FilterSession(p: DashboardSource) {
   }, [])
   const ready = useDeferredValue(s)
   const sourceResult = useMemo(() => evaluate(data, ready, localDate), [data, ready, localDate])
-  const grid = useColumnView(p, data, sourceResult, s.table)
+  const grid = useColumnView(p, data, sourceResult, s.table, localDate)
   const result = grid.result
   const [reportTable, setReportTable] = useState(true)
   useEffect(() => {
@@ -497,6 +497,9 @@ function FilterSession(p: DashboardSource) {
     project = s.scope === 'Entire project'
   const source = s.origin === 'Today' ? localDate : s.origin === 'Data date' ? data.dataDate : s.anchor
   function reset() {
+    if (grid.order.finishDates?.length || grid.order.branch) {
+      grid.arrange({ ...grid.order, finishDates: undefined, branch: undefined, whole: grid.allProject })
+    }
     grid.setQuery(clearColumns())
     if (grid.planned) {
       grid.setRange(null)
@@ -707,7 +710,7 @@ function FilterSession(p: DashboardSource) {
           <PlanPanel grid={grid} />
         ) : grid.whole ? (
           <div className="fc-report-head fc-varhead">
-            <span>Showing all project activities. Column filters still apply.</span>
+            <span>Entire project selected. Column, finish date and WBS filters still apply.</span>
             <button className="flx-link" onClick={() => grid.arrange({ ...grid.activeOrder, whole: false })}>
               Back to current filter
             </button>
