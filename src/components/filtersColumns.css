@@ -1,0 +1,607 @@
+/* Scope the column controls to the existing Filters route. */
+.flx-app .fc-dialog {
+  border: 1px solid var(--flx-hair);
+  color: var(--flx-ink);
+  border-radius: 12px;
+  width: min(940px, 96vw);
+  max-width: 96vw;
+  max-height: 92vh;
+  padding: 0;
+  margin: auto;
+  background: white;
+  box-shadow: 0 20px 64px #0d284638;
+  font-size: 13px;
+}
+.flx-app .fc-dialog::backdrop {
+  background: #0a284b71;
+}
+.flx-app .fc-dialog header,
+.flx-app .fc-dialog footer,
+.flx-app .fc-layout,
+.flx-app .fc-refs,
+.flx-app .fc-caption,
+.flx-app .fc-options label,
+.flx-app .fc-order,
+.flx-app .fc-search,
+.flx-app .fc-key,
+.flx-app .fc-report-head,
+.flx-app .fc-info,
+.flx-app .fc-info button,
+.flx-app .fc-dialog .fc-check,
+.flx-app .fc-pan,
+.flx-app .flx-chart button.fc-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.flx-app .fc-dialog header,
+.flx-app .fc-dialog footer {
+  background: white;
+  color: inherit;
+  border: none;
+  position: static;
+  padding: 15px 20px;
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.flx-app .fc-dialog header {
+  border-bottom: 1px solid var(--flx-hair);
+}
+.flx-app .fc-dialog header > svg {
+  color: var(--flx-blue);
+}
+.flx-app .fc-dialog header button,
+.flx-app .fc-order button,
+.flx-app .fc-pan button {
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  width: 26px;
+  height: 26px;
+  color: #365c85;
+  flex: none;
+}
+.flx-app .fc-dialog header button {
+  margin-left: auto;
+}
+.flx-app .fc-dialog header button:hover,
+.flx-app .fc-order button:enabled:hover,
+.flx-app .fc-pan button:enabled:hover {
+  background: #e5effe;
+  color: var(--flx-blue);
+}
+.flx-app .fc-dialog footer {
+  border-top: 1px solid var(--flx-hair);
+  justify-content: flex-end;
+}
+.flx-app .fc-dialog footer input {
+  flex: 1 1 170px;
+  max-width: 265px;
+}
+.flx-app .fc-dialog footer input + button {
+  margin-right: auto;
+}
+.flx-app .fc-layout,
+.flx-app .fc-refs {
+  padding: 14px 20px 0;
+  flex-wrap: wrap;
+}
+.flx-app .fc-layout > label,
+.flx-app .fc-refs > label,
+.flx-app .fc-compact label {
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  color: var(--flx-text);
+}
+.flx-app .fc-layout > label:first-child {
+  flex: 1 1 220px;
+  max-width: 389px;
+}
+.flx-app .fc-layout .fc-check {
+  margin-left: auto;
+  font-weight: 600;
+  cursor: pointer;
+}
+.flx-app .fc-dialog .flx-field {
+  font-size: 13px;
+  font-weight: 400;
+}
+.flx-app .fc-refs > label {
+  flex: 1 1 230px;
+  white-space: nowrap;
+}
+.flx-app .fc-dialog input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--flx-blue);
+  flex: none;
+}
+.flx-app .fc-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+  gap: 16px;
+  margin: 16px 20px 0;
+}
+.flx-app .fc-pane section {
+  border: 1px solid #ccdaea;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: clamp(242px, 47vh, 530px);
+  background: white;
+  padding: 0;
+}
+.flx-app .fc-caption,
+.flx-app .fc-key {
+  padding: 9px 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 40px;
+}
+.flx-app .fc-caption h3 {
+  margin: 0 auto 0 0;
+  font-size: 14px;
+}
+.flx-app .fc-caption span {
+  background: #daebff;
+  color: #1057b0;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+.flx-app .fc-caption button {
+  color: var(--flx-blue);
+  font-size: 12px;
+  font-weight: 600;
+}
+.flx-app .fc-search {
+  margin: 0 10px 9px;
+  border: 1px solid var(--flx-input);
+  border-radius: 5px;
+  padding: 0 9px;
+  color: var(--flx-sub);
+  min-height: 34px;
+}
+.flx-app .fc-search input {
+  border: none;
+  box-shadow: none;
+  outline: none;
+  background: none;
+  padding: 0;
+  width: 100%;
+  height: 30px;
+  font-size: 13px;
+}
+.flx-app .fc-search:focus-within {
+  border-color: var(--flx-blue);
+}
+.flx-app .fc-search input:focus-visible {
+  outline: none;
+}
+.flx-app .fc-selected,
+.flx-app .fc-options {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--flx-hair);
+}
+.flx-app .fc-options details {
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+.flx-app .fc-options summary {
+  display: list-item;
+  padding: 7px 12px;
+  font-size: 12px;
+  background: #eff5fb;
+  color: #284666;
+  font-weight: 700;
+  cursor: pointer;
+}
+.flx-app .fc-options summary small {
+  float: right;
+  color: var(--flx-sub);
+  font-size: 12px;
+}
+.flx-app .fc-options label {
+  padding: 6px 12px;
+  margin: 0;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--flx-ink);
+}
+.flx-app .fc-key {
+  min-height: 43px;
+  font-size: 12px;
+  color: var(--flx-sub);
+}
+.flx-app .fc-key span {
+  margin-right: 90px;
+}
+.flx-app .fc-order {
+  padding: 7px 9px;
+  gap: 3px;
+  cursor: grab;
+  border-bottom: 1px solid #e6edf5;
+  min-height: 44px;
+}
+.flx-app .fc-order > svg {
+  color: #8196ad;
+}
+.flx-app .fc-order span {
+  margin: 0 auto 0 3px;
+  color: var(--flx-ink);
+}
+.flx-app .fc-order input {
+  background: white;
+  height: 27px;
+  width: 57px;
+  padding: 1px 3px 1px 6px;
+  font-size: 12px;
+  border: 1px solid var(--flx-input);
+  border-radius: 5px;
+  margin: 0 3px;
+}
+.flx-app .fc-order:hover,
+.flx-app .fc-options label:hover {
+  background: #f4f8fc;
+}
+.flx-app .fc-order.fc-over {
+  box-shadow: inset 0 2px #1264df;
+  background: #edf5ff;
+}
+.flx-app .fc-dialog p {
+  padding: 10px 20px;
+  font-size: 12px;
+  color: #506d8b;
+  margin: 0;
+}
+.flx-app .fc-dialog p[role='alert'] {
+  color: #b54722;
+}
+.flx-app .fc-dialog.fc-compact {
+  width: min(400px, 94vw);
+}
+.flx-app .fc-compact form {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.flx-app .fc-compact label {
+  display: grid;
+  gap: 6px;
+}
+.flx-app .fc-compact footer,
+.flx-app .fc-compact p {
+  padding: 0;
+  border: none;
+}
+.flx-app .fc-report-head {
+  padding: 13px 20px 0;
+  flex-wrap: wrap;
+}
+.flx-app .fc-report-head h3 {
+  margin: 0;
+}
+.flx-app .fc-report-head span,
+.flx-app .fc-report p {
+  font-size: 12px;
+  color: var(--flx-sub);
+}
+.flx-app .fc-report-head button {
+  margin-left: auto;
+}
+.flx-app .fc-report .flx-fields {
+  padding: 10px 20px 13px;
+}
+.flx-app .fc-report p,
+.flx-app .fc-varhead {
+  padding: 10px 20px;
+}
+.flx-app .fc-report-table {
+  overflow-x: auto;
+}
+.flx-app .fc-report-table table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 755px;
+  font-size: 13px;
+  line-height: 1.35;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+}
+.flx-app .fc-report-table th,
+.flx-app .fc-report-table td {
+  padding: 6px 12px;
+  text-align: right;
+  border: 0;
+  border-top: 1px solid var(--flx-hair);
+  color: var(--flx-ink);
+  white-space: nowrap;
+}
+.flx-app .fc-report-table th:first-child {
+  text-align: left;
+  padding-left: 20px;
+}
+.flx-app .fc-report-table thead th {
+  color: #3a5573;
+  background: #f1f6fc;
+  font-weight: 600;
+  font-size: 12px;
+  position: static;
+}
+.flx-app .fc-report-table button {
+  font-weight: 700;
+  color: var(--flx-blue);
+}
+.flx-app .fc-report-table button:hover {
+  text-decoration: underline;
+}
+.flx-app .fc-info {
+  gap: 6px 18px;
+  padding: 8px 17px;
+  border-bottom: 1px solid var(--flx-hair);
+  font-size: 12px;
+  color: #48627c;
+  background: #f7faff;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.flx-app .fc-info b {
+  color: var(--flx-ink);
+}
+.flx-app .fc-info .flx-field {
+  width: auto;
+  height: 30px;
+  font-size: 12px;
+}
+.flx-app .fc-info button {
+  background: #e6f0fd;
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: var(--flx-blue);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.flx-app .flx-chart .fc-cells,
+.flx-app .fc-cells .fc-fixed,
+.flx-app .fc-cells .fc-band,
+.flx-app .fc-cells .fc-head {
+  display: flex;
+  height: 100%;
+  align-items: stretch;
+  min-width: 0;
+}
+.flx-app .flx-chart .fc-cells {
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  line-height: 1.25;
+  font-size: inherit;
+  font-weight: inherit;
+  outline-offset: -2px;
+}
+.flx-app .flx-chart .fc-fixed {
+  flex-shrink: 0;
+  box-shadow:
+    1px 0 #c4d6ec,
+    4px 0 5px -4px #53729266;
+  z-index: 1;
+}
+.flx-app .flx-chart .fc-clip {
+  overflow: hidden;
+  flex: 1;
+}
+.flx-app .flx-chart .fc-cell,
+.flx-app .flx-chart .fc-head {
+  flex-shrink: 0;
+  border-right: 1px solid #e2eaf4;
+  white-space: nowrap;
+}
+.flx-app .flx-chart .fc-head {
+  position: relative;
+  align-items: center;
+  padding: 0 3px;
+  user-select: none;
+  cursor: grab;
+}
+.flx-app .flx-chart .fc-head .fc-sort {
+  color: var(--flx-ink);
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  gap: 3px;
+  justify-content: flex-start;
+}
+.flx-app .flx-chart .fc-sort span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flx-app .flx-chart .fc-head .fc-funnel {
+  min-width: 22px;
+  margin-right: 2px;
+  color: #6381a3;
+}
+.flx-app .flx-chart .fc-head button[aria-pressed='true'] {
+  background: #daebff;
+  color: #075ebd;
+}
+.flx-app .flx-chart .fc-size {
+  width: 9px;
+  touch-action: none;
+  position: absolute;
+  right: -1px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 1;
+}
+.flx-app .flx-chart .fc-size:hover,
+.flx-app .flx-chart .fc-size:focus-visible {
+  box-shadow: inset -2px 0 #2075df;
+  outline-offset: -2px;
+}
+.flx-app .flx-chart .fc-cell {
+  padding: 0 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: var(--flx-row);
+  display: block;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.flx-app .flx-chart .fc-cell.fc-text {
+  text-align: left;
+}
+.flx-app .fc-cell[data-field='name'] {
+  font-weight: 700;
+  color: #142f4c;
+}
+.flx-app .fc-cell[data-field='code'] {
+  font-weight: 600;
+  color: #155eb4;
+  font-size: 12px;
+}
+.flx-app .flx-chart button.fc-group {
+  justify-content: flex-start;
+  gap: 8px;
+  height: 100%;
+  overflow: hidden;
+  text-align: left;
+  padding: 0 14px;
+  color: var(--flx-ink);
+  white-space: nowrap;
+}
+.flx-app .fc-group strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-right: auto;
+}
+.flx-app .fc-group span,
+.flx-app .fc-group small,
+.flx-app .fc-group b {
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.flx-app .fc-group b {
+  color: #1659ae;
+}
+.flx-app .fc-report-table .fc-Achieved,
+.flx-app .flx-chart .fc-cell.fc-Achieved,
+.flx-app .flx-chart .fc-cell.fc-positive {
+  color: #08795b;
+  font-weight: 700;
+}
+.flx-app .fc-report-table .fc-Missed,
+.flx-app .flx-chart .fc-cell.fc-Missed,
+.flx-app .flx-chart .fc-cell.fc-negative {
+  color: #c42740;
+  font-weight: 700;
+}
+.flx-app .fc-report-table .fc-Verify,
+.flx-app .fc-report-table .fc-Offplan,
+.flx-app .flx-chart .fc-cell.fc-Verify,
+.flx-app .flx-chart .fc-cell.fc-Offplan {
+  color: #95510c;
+  font-weight: 700;
+}
+.flx-app .flx-chart .fc-pan {
+  gap: 0;
+  padding: 0 9px;
+}
+.flx-app .flx-chart .flx-pan .fc-pan input[type='range'] {
+  margin: 0 4px;
+  flex: auto;
+  min-width: 0;
+  width: auto;
+}
+@media (max-width: 720px) {
+  .flx-app .fc-pane {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 10px;
+  }
+  .flx-app .fc-pane section {
+    height: 32vh;
+    min-height: 182px;
+  }
+  .flx-app .fc-dialog footer,
+  .flx-app .fc-dialog header,
+  .flx-app .fc-layout,
+  .flx-app .fc-refs {
+    padding: 10px;
+  }
+  .flx-app .fc-dialog footer {
+    position: sticky;
+    bottom: 0;
+  }
+  .flx-app .fc-layout .fc-check {
+    margin-left: 0;
+  }
+  .flx-app .fc-dialog footer input {
+    max-width: none;
+  }
+  .flx-app .fc-order {
+    font-size: 12px;
+    padding: 4px;
+    gap: 0;
+  }
+}
+.flx-app .fc-pan b {
+  font-size: 12px;
+  padding-right: 4px;
+  color: var(--flx-sub);
+  font-weight: 600;
+}
+.flx-app .fc-switch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  white-space: nowrap;
+  border-bottom: 1px solid #c9d7e8;
+  background: white;
+  box-shadow: 0 1px 1px #25406308;
+  margin-bottom: 14px;
+  padding: 3px 4px 0;
+}
+.flx-app .fc-switch a,
+.flx-app .fc-switch span {
+  color: var(--flx-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 10px 15px;
+  border-radius: 5px 5px 0 0;
+  line-height: 1.4;
+}
+.flx-app .fc-switch a:hover {
+  background: #eaf2ff;
+  color: var(--flx-blue);
+}
+.flx-app .fc-switch span {
+  background: #1769df;
+  color: white;
+}

@@ -27,7 +27,17 @@ import {
   type Group,
 } from '../lib/filtersModel'
 
+import {
+  useColumnSize,
+  ColumnHeader,
+  ColumnRow,
+  ColumnPan,
+  ColumnsButton,
+  ColumnInfo,
+  type Grid,
+} from './FilterColumns'
 type Props = {
+  grid: Grid
   result: Output
   edges: Edge[]
   target: string
@@ -97,7 +107,7 @@ const color = (t: Task) =>
   t.status === 'Completed' ? '#1969df' : t.tf == null ? '#8697ab' : t.tf <= 0 ? '#d44654' : '#139269'
 const edgeKey = (from: string, to: string) => JSON.stringify([from, to])
 
-export default function FiltersChart({ result, edges, target, both, table, setView, detail, reset }: Props) {
+export default function FiltersChart({ grid, result, edges, target, both, table, setView, detail, reset }: Props) {
   const [full, expand] = useState(false),
     [split, resize] = useState(0.498),
     [rh, rowsize] = useState(46)
@@ -117,6 +127,20 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
       pin: number
     }>(null)
   const range = useMemo(() => weekRange(result), [result])
+  const shiftRef = useRef<ReturnType<typeof useColumnSize> | null>(null)
+  useEffect(() => {
+    const host = view.current
+    if (!host) return
+    const scrollColumns = (e: WheelEvent) => {
+      const n = e.deltaX || (e.shiftKey ? e.deltaY : 0)
+      const sizes = shiftRef.current
+      if (!n || !sizes?.max || !(e.target instanceof Element) || !e.target.closest('.fc-cells')) return
+      e.preventDefault()
+      sizes.set(sizes.shift + n)
+    }
+    host.addEventListener('wheel', scrollColumns, { passive: false })
+    return () => host.removeEventListener('wheel', scrollColumns)
+  }, [])
   const isChart = !table && !!range
   const start = range?.a ?? 0,
     end = range?.b ?? 1,
@@ -126,6 +150,8 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
     pan = clamp(zoom.pan, 0, 1)
   const width = Math.max(isChart ? 850 : 950, viewportWidth)
   const left = isChart ? Math.round(clamp(width * split, 455, width - 260)) : width
+  const size = useColumnSize(grid, left)
+  shiftRef.current = size
   const right = Math.max(100, width - left),
     span = days / factor,
     lo = start + pan * (days - span),
@@ -155,8 +181,10 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
     if (el) el.scrollTop = 0
     setChanges({})
     setScroll((v) => ({ ...v, top: 0 }))
-    fit()
   }, [result])
+  useEffect(() => {
+    fit()
+  }, [result.start, result.finish])
   useEffect(() => {
     if (!full) return
     const close = (ev: KeyboardEvent) => {
@@ -221,17 +249,10 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
     '--flx-row': rh + 'px',
     '--flx-date': left < 540 ? '79px' : '94px',
   } as CSSProperties
-  const parts = (r: Span) => (
-    <>
-      <span>{pretty(r.start)}</span>
-      <span>{pretty(r.finish)}</span>
-      <span className={r.tf == null ? '' : r.tf <= 0 ? 'flx-neg' : 'flx-pos'}>{asFloat(r.tf)}</span>
-    </>
-  )
   const active = (r: Task) =>
     result.trace &&
     (r.id === target ||
-      (!target && result.groups.length === 1 && r === result.groups[0].rows[result.groups[0].rows.length - 1]))
+      (!target && grid.view.groups.length === 1 && r === grid.view.groups[0].rows[grid.view.groups[0].rows.length - 1]))
   const bar = (l: Line) => {
     if (!isChart) return null
     const r = l.task || l.summary!,
@@ -305,6 +326,7 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
           <p>{result.desc}</p>
         </div>
         <div className="flx-buttons">
+          {full && <ColumnsButton grid={grid} />}
           {isChart && (
             <>
               <div className="flx-zoom">
@@ -360,6 +382,7 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
           </button>
         </div>
       </div>
+      <ColumnInfo grid={grid} />
       {result.notice && <div className="flx-alert">{result.notice}</div>}
       <div
         className="flx-scroll"
@@ -370,9 +393,11 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
         }}
       >
         <div className="flx-gridhead">
-          <div className="flx-activity">
-            <div>
-              {canFold && (
+          <ColumnHeader
+            grid={grid}
+            size={size}
+            fold={
+              canFold && (
                 <button
                   onClick={() => setChanges(Object.fromEntries(result.groups.map((g) => [g.key, more])))}
                   aria-label={more ? 'Expand all groups' : 'Collapse all groups'}
@@ -380,20 +405,9 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
                 >
                   {more ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />}
                 </button>
-              )}
-              Activity / ID
-            </div>
-            {!isChart && (
-              <>
-                <span>WBS</span>
-                <span>Group</span>
-              </>
-            )}
-            <span>Start</span>
-            <span>Finish</span>
-            <span title="Total float in working days">Float (wd)</span>
-            {!isChart && <span>Status</span>}
-          </div>
+              )
+            }
+          />
           {isChart && (
             <div
               className="flx-axis"
@@ -469,44 +483,20 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
                   style={{ top: (first + i) * rh }}
                   className={'flx-line' + (g ? ' flx-parent' : t && active(t) ? ' flx-target' : '')}
                 >
-                  <button className="flx-activity" onClick={act} aria-expanded={g ? open : undefined}>
-                    {g && sp ? (
-                      <>
-                        <div className="flx-fold">
-                          {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                          {g.label && <b>{g.label}</b>}
-                          <strong title={g.name}>{g.name}</strong>
-                          <small>{g.rows.length}</small>
-                        </div>
-                        {!isChart && (
-                          <>
-                            <span />
-                            <span />
-                          </>
-                        )}
-                        {parts(sp)}
-                        {!isChart && <span />}
-                      </>
-                    ) : t ? (
-                      <>
-                        <div className={canFold ? 'flx-indent' : ''}>
-                          <strong title={t.name}>{t.name || 'Unnamed activity'}</strong>
-                          <small title={t.code + ' · ' + t.wbs}>
-                            {[t.code, isChart ? t.group : ''].filter(Boolean).join(' · ') || '—'}
-                          </small>
-                          {rh > 62 && isChart && <small>{t.wbs}</small>}
-                        </div>
-                        {!isChart && (
-                          <>
-                            <span title={t.wbs}>{t.wbs || '—'}</span>
-                            <span title={t.group}>{t.group || '—'}</span>
-                          </>
-                        )}
-                        {parts(t)}
-                        {!isChart && <span>{t.status}</span>}
-                      </>
-                    ) : null}
-                  </button>
+                  {t ? (
+                    <ColumnRow grid={grid} size={size} task={t} act={act} />
+                  ) : g && sp ? (
+                    <button className="fc-group flx-fold" onClick={act} aria-expanded={open}>
+                      {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                      {g.label && <b>{g.label}</b>}
+                      <strong title={g.name}>{g.name}</strong>
+                      <small>{g.rows.length}</small>
+                      <span>
+                        {pretty(sp.start)} – {pretty(sp.finish)}
+                      </span>
+                      {sp.tf != null && <span title="Branch float in working days">{asFloat(sp.tf)} wd</span>}
+                    </button>
+                  ) : null}
                   {isChart && (
                     <div
                       title={
@@ -544,20 +534,26 @@ export default function FiltersChart({ result, edges, target, both, table, setVi
           </div>
         )}
       </div>
-      {isChart && (
+      {(isChart || size.max > 0) && (
         <div className="flx-pan">
-          <span>
-            Activity width <MoveHorizontal size={14} /> Drag divider <b>{Math.round(factor * 100)}%</b>
-          </span>
-          <input
-            type="range"
-            min="0"
-            max="1000"
-            aria-label="Pan timeline"
-            disabled={factor <= 1}
-            value={Math.round(1000 * pan)}
-            onChange={(e) => setZoom({ factor, pan: Number(e.target.value) / 1000 })}
-          />
+          {size.max > 0 ? (
+            <ColumnPan size={size} />
+          ) : (
+            <span>
+              Activity width <MoveHorizontal size={14} /> Drag divider <b>{Math.round(factor * 100)}%</b>
+            </span>
+          )}
+          {isChart && (
+            <input
+              type="range"
+              min="0"
+              max="1000"
+              aria-label="Pan timeline"
+              disabled={factor <= 1}
+              value={Math.round(1000 * pan)}
+              onChange={(e) => setZoom({ factor, pan: Number(e.target.value) / 1000 })}
+            />
+          )}
         </div>
       )}
       <footer>

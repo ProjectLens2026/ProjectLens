@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Bookmark,
@@ -27,7 +28,6 @@ import { filtersData } from '../lib/filtersData'
 import {
   clamp,
   choice,
-  csv,
   dateField,
   defaults,
   evaluate,
@@ -50,6 +50,10 @@ import {
 import FiltersChart from './FiltersChart'
 import './filters.css'
 import './filtersChart.css'
+import { ColumnPopup, ColumnsButton, PlanPanel, useColumnView, type Grid } from './FilterColumns'
+import { exportRows, clearColumns, standard } from '../lib/filterColumns'
+import { excelColumns, csvColumns } from '../lib/filterColumnExport'
+import './filtersColumns.css'
 
 const icons = [GitBranch, Route, Network, ListOrdered, CalendarRange, CalendarDays, SlidersHorizontal]
 const direction = ['Backward', 'Forward', 'Both'] as const
@@ -61,7 +65,14 @@ const opts = (arr: string[]) =>
   ))
 const fmt = (r: Task) => [r.code, r.name].filter(Boolean).join(' · ')
 const memoKey = 'cpmreview:filters:v1:'
-type Saved = { name: string; settings: Settings; code: string; unique: boolean; version: string }
+type Saved = {
+  columns?: Pick<Grid, 'layout' | 'query' | 'refs' | 'range' | 'within'>
+  name: string
+  settings: Settings
+  code: string
+  unique: boolean
+  version: string
+}
 type Popup = 'choose' | 'save' | 'presets' | Task
 function Modal({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -401,6 +412,54 @@ export default function ProjectFilters(p: DashboardSource) {
   // P6 task IDs are local to a version. Never reuse an open task after changing versions.
   return <FilterSession key={JSON.stringify([p.actor?.id, p.project.id, p.version.id])} {...p} />
 }
+// The installer limits this list to project pages found in the local application.
+const projectPages = 'overview|tracker|milestone-variance|approval|controls|changes'
+const workspaceLabels = [
+  'Dashboard',
+  'Project Tracker',
+  'Milestone Variance',
+  'QC & decisions',
+  'Project Controls',
+  'Compare & revisions',
+]
+function ProjectReturnLinks() {
+  const [search, setSearch] = useState<string | null>(null)
+  useEffect(() => {
+    // Avoid a second tab bar when the application's project shell already provides one.
+    const read = () => {
+      const shell = Array.from(document.querySelectorAll('a[href],button,[role="tab"]')).filter(
+        (el) => !el.closest('.flx-app') && el.getClientRects().length > 0,
+      )
+      const hasTabs =
+        shell.some((el) => el.textContent?.trim().toLowerCase() === 'project tracker') &&
+        shell.some((el) => el.textContent?.trim().toLowerCase() === 'dashboard')
+      setSearch(hasTabs ? null : window.location.search)
+    }
+    read()
+    window.addEventListener('resize', read)
+    window.addEventListener('popstate', read)
+    return () => {
+      window.removeEventListener('resize', read)
+      window.removeEventListener('popstate', read)
+    }
+  }, [])
+  const paths = projectPages.split('|')
+  if (search === null || !paths.some(Boolean)) return null
+  const links = paths.map((slug, i) =>
+    slug ? (
+      <Link key={slug} href={'/dashboard/' + slug + search} prefetch={false}>
+        {workspaceLabels[i]}
+      </Link>
+    ) : null,
+  )
+  return (
+    <div className="fc-switch" role="navigation" aria-label="Project pages">
+      {links.slice(0, 3)}
+      <span aria-current="page">Filters</span>
+      {links.slice(3)}
+    </div>
+  )
+}
 function FilterSession(p: DashboardSource) {
   const data = useMemo(() => filtersData(p), [p.tracker, p.analysis, p.project, p.version])
   const [s, update] = useState<Settings>(() => defaults(data)),
@@ -420,7 +479,14 @@ function FilterSession(p: DashboardSource) {
     return () => clearInterval(timer)
   }, [])
   const ready = useDeferredValue(s)
-  const result = useMemo(() => evaluate(data, ready, localDate), [data, ready, localDate])
+  const sourceResult = useMemo(() => evaluate(data, ready, localDate), [data, ready, localDate])
+  const grid = useColumnView(p, data, sourceResult, s.table)
+  const result = grid.result
+  const [reportTable, setReportTable] = useState(true)
+  useEffect(() => {
+    setReportTable(true)
+  }, [grid.layout.report])
+  const tabular = grid.allProject ? reportTable : s.table
   const groups = useMemo(() => values(data.rows, 'group'), [data]),
     branches = useMemo(() => values(data.rows, 'wbs'), [data])
   const finish = useMemo(() => period(data.rows).finish, [data])
@@ -429,10 +495,17 @@ function FilterSession(p: DashboardSource) {
     project = s.scope === 'Entire project'
   const source = s.origin === 'Today' ? localDate : s.origin === 'Data date' ? data.dataDate : s.anchor
   function reset() {
+    grid.setQuery(clearColumns())
+    if (grid.planned) {
+      grid.setRange(null)
+      return
+    }
     const d = defaults(data)
     patch({ ...d, mode, table: s.table, rules: mode === 6 ? [] : d.rules })
   }
   function selectMode(n: number) {
+    if (grid.planned) grid.apply(standard(n === 6))
+    if (grid.variance) grid.scope(true)
     const bothWindows = (mode === 4 || mode === 5) && (n === 4 || n === 5)
     patch({
       mode: n,
@@ -467,6 +540,7 @@ function FilterSession(p: DashboardSource) {
       name: name.trim(),
       version: p.version.id,
       settings: s,
+      columns: { layout: grid.layout, query: grid.query, refs: grid.refs, range: grid.range, within: grid.within },
       code,
       unique: !!code && data.rows.filter((t) => t.code === code).length === 1,
     }
@@ -490,22 +564,44 @@ function FilterSession(p: DashboardSource) {
     }
     if ((cur.group && !groups.includes(cur.group)) || (cur.wbs && !branches.includes(cur.wbs)))
       problems.push('A saved WBS or group is missing from this schedule. Review the filter.')
+    grid.restore(v.columns)
     patch(cur)
     say(problems.join(' '))
     close()
   }
-  function download() {
-    const url = URL.createObjectURL(new Blob([csv(data, result)], { type: 'text/csv;charset=utf-8' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download =
-      [data.projectTitle, data.versionLabel, modes[mode]]
-        .filter(Boolean)
-        .join('-')
-        .replace(/[^a-z0-9_-]+/gi, '_')
-        .slice(0, 160) + '.csv'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1500)
+  function download(format: 'csv' | 'xlsx') {
+    try {
+      const rows = exportRows(result, grid.cells)
+      const excel = format === 'xlsx'
+      const blob = excel
+        ? new Blob([excelColumns(grid.cols, rows, grid.pinned).buffer as ArrayBuffer], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          })
+        : new Blob([csvColumns(grid.cols, rows)], { type: 'text/csv;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download =
+        [
+          data.projectTitle,
+          data.versionLabel,
+          grid.planned
+            ? 'Planned-vs-Achieved-' + grid.range.ref + '-' + grid.range.from + '-' + grid.range.to
+            : grid.variance
+              ? 'Variance'
+              : modes[mode],
+        ]
+          .filter(Boolean)
+          .join('-')
+          .replace(/[^a-z0-9_-]+/gi, '_')
+          .slice(0, 160) +
+        '.' +
+        format
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Could not export these columns.')
+    }
   }
   const search = (
     <label>
@@ -541,6 +637,7 @@ function FilterSession(p: DashboardSource) {
   )
   return (
     <div className="flx-app" data-navigation-controls>
+      <ProjectReturnLinks />
       <div className="flx-title">
         <h1>Filters</h1>
         <span title={p.version.fileName}>
@@ -551,6 +648,7 @@ function FilterSession(p: DashboardSource) {
           </span>
         </span>
         <div className="flx-buttons">
+          <ColumnsButton grid={grid} />
           <button
             className="flx-btn"
             onClick={() => {
@@ -572,9 +670,12 @@ function FilterSession(p: DashboardSource) {
             <Bookmark size={16} />
             Save filter
           </button>
-          <button className="flx-btn flx-pri" disabled={!result.count || ready !== s} onClick={download}>
-            <Download size={16} />
+          <button className="flx-btn" disabled={!result.count || ready !== s} onClick={() => download('csv')}>
             Export CSV
+          </button>
+          <button className="flx-btn flx-pri" disabled={!result.count || ready !== s} onClick={() => download('xlsx')}>
+            <Download size={16} />
+            Export Excel
           </button>
         </div>
       </div>
@@ -583,14 +684,23 @@ function FilterSession(p: DashboardSource) {
           {modes.map((m, i) => {
             const Icon = icons[i]
             return (
-              <button key={m} aria-pressed={i === mode} onClick={() => selectMode(i)}>
+              <button key={m} aria-pressed={!grid.allProject && i === mode} onClick={() => selectMode(i)}>
                 <Icon size={17} />
                 {m}
               </button>
             )
           })}
         </nav>
-        {mode === 6 ? (
+        {grid.planned ? (
+          <PlanPanel grid={grid} />
+        ) : grid.allProject ? (
+          <div className="fc-report-head fc-varhead">
+            <span>Select a filter above to narrow the variance report.</span>
+            <button className="flx-link" onClick={() => grid.apply(standard())}>
+              Back to filters
+            </button>
+          </div>
+        ) : mode === 6 ? (
           <Custom s={s} set={patch} data={data} />
         ) : mode === 4 || mode === 5 ? (
           <div className="flx-fields flx-look">
@@ -730,14 +840,20 @@ function FilterSession(p: DashboardSource) {
           ))}
         </details>
       )}
+      <ColumnPopup grid={grid} />
       <FiltersChart
+        grid={grid}
         result={result}
         edges={data.edges}
         both={!project && s.dir === 'Both'}
         target={project ? '' : s.target}
-        table={s.table}
-        setView={(table) => patch({ table })}
-        detail={setModal}
+        table={tabular}
+        setView={(table) => (grid.allProject ? setReportTable(table) : patch({ table }))}
+        detail={(item) => {
+          if (item.status === 'Reference only')
+            say('This activity exists only in the reference. There is no current network to trace.')
+          else setModal(item)
+        }}
         reset={reset}
       />
       <p className="flx-info">
@@ -777,7 +893,12 @@ function FilterSession(p: DashboardSource) {
                     <button onClick={() => load(v)}>
                       <b>{v.name}</b>
                       <small>
-                        {modes[v.settings.mode]} · {v.settings.scope}
+                        {v.columns?.layout?.report === 'planned'
+                          ? 'Planned vs. Achieved'
+                          : v.columns?.layout?.report === 'variance'
+                            ? 'Variance'
+                            : modes[v.settings.mode]}{' '}
+                        · {v.columns?.layout?.report === 'planned' ? 'Entire project' : v.settings.scope}
                       </small>
                     </button>
                     <button
