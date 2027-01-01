@@ -67,6 +67,52 @@ function record(item: unknown): RecordRow {
   const r = raw(item)
   return { r, t: raw(r.t ?? r.task ?? item) }
 }
+// Read only the selected version's recorded early and late dates. A tracker
+// can expose a smaller task projection than the accompanying XER tables.
+function networkDates(p: Raw) {
+  const analysis = raw(p.analysis ?? raw(p.version).analysis ?? p)
+  const tables = [analysis.traceTasks, analysis.tasks]
+  for (const source of [analysis, raw(analysis.xer), raw(analysis.raw)]) {
+    tables.push(source.TASK, raw(source.tables).TASK)
+  }
+  const indexes = Array.from(new Set(tables.filter(Boolean))).map((table) => {
+    const byId = new Map<string, Raw | null>()
+    for (const row of list(raw(table).rows ?? raw(table).records ?? table)) {
+      const { t } = record(row)
+      const id = text(t.task_id)
+      if (id) byId.set(id, byId.has(id) ? null : t)
+    }
+    return byId
+  })
+  return (task: Task, row: Raw) => {
+    const { t } = record(row)
+    const project = text(t.proj_id, row.proj_id, analysis.proj_id, raw(analysis.project).proj_id)
+    const records = t === row ? [t] : [t, row]
+    // Duplicate internal IDs have synthetic row keys. Keep the row's own
+    // values but never attach another task's dates by visible activity code.
+    if (task.id === text(t.task_id)) {
+      for (const byId of indexes) {
+        const extra = byId.get(task.id)
+        if (!extra || extra === t || (project && text(extra.proj_id) && text(extra.proj_id) !== project)) continue
+        if (task.code && text(extra.task_code) && text(extra.task_code) !== task.code) continue
+        records.push(extra)
+      }
+    }
+    function read(key: string, alias: string, endAlias?: string) {
+      for (const r of records) {
+        const d = date(r[key], r[alias], r[alias + 'Date'], endAlias && r[endAlias], endAlias && r[endAlias + 'Date'])
+        if (d) return d
+      }
+      return null
+    }
+    return {
+      earlyStart: read('early_start_date', 'earlyStart'),
+      earlyFinish: read('early_end_date', 'earlyFinish', 'earlyEnd'),
+      lateStart: read('late_start_date', 'lateStart'),
+      lateFinish: read('late_end_date', 'lateFinish', 'lateEnd'),
+    }
+  }
+}
 function snapshot(input: unknown): View {
   const x = raw(input),
     tracker = raw(x.tracker)
@@ -410,6 +456,10 @@ function reference(
         calendar: null,
         start: null,
         finish: null,
+        earlyStart: null,
+        earlyFinish: null,
+        lateStart: null,
+        lateFinish: null,
         actualStart: null,
         actualFinish: null,
         original: null,
@@ -465,6 +515,7 @@ export function columnValues(
 } {
   const p = raw(input),
     current = snapshot(input)
+  const readDates = networkDates(p)
   const rows = new Map<string, Cells>(),
     warnings = new Set<string>()
   const codes = new Map<string, number>(),
@@ -533,6 +584,7 @@ export function columnValues(
       atCompletion,
       start: task.start || null,
       finish: task.finish || null,
+      ...readDates(task, r),
       actualStart: t.task_type === 'TT_FinMile' ? null : date(t.act_start_date, r.actualStart),
       actualFinish: t.task_type === 'TT_Mile' ? null : date(t.act_end_date, r.actualFinish),
       tf: task.tf,

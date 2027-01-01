@@ -65,7 +65,8 @@ const source = {
   version: { id: 'cu', versionLabel: 'Update 2' },
   analysis: {
     calendars: { 5: { name: 'Night crew', hoursPerDay: 10 } },
-    traceTasks: [{ task_id: '7', task_code: 'A', free_float_hr_cnt: -5 }],
+    traceTasks: [{ task_id: '7', task_code: 'A', free_float_hr_cnt: -5, late_start_date: '2027-03-16 06:00' }],
+    tables: { TASK: [{ task_id: '7', task_code: 'A', late_end_date: '2027-03-23T00:05:00+10:00' }] },
   },
   tracker: {
     rows: [
@@ -79,6 +80,8 @@ const source = {
           clndr_id: '5',
           act_start_date: '2027-03-15T23:58:00-08:00',
           reend_date: '2027-03-21',
+          early_start_date: '2027-03-14T23:59:00-08:00',
+          early_end_date: '2027-03-22 16:30',
           target_drtn_hr_cnt: 60,
           act_drtn_hr_cnt: 35,
           remain_drtn_hr_cnt: 45,
@@ -140,6 +143,10 @@ assert.deepEqual(first.rows.get('7'), {
   atCompletion: 8,
   start: '2027-03-15',
   finish: '2027-03-21',
+  earlyStart: '2027-03-14',
+  earlyFinish: '2027-03-22',
+  lateStart: '2027-03-16',
+  lateFinish: '2027-03-23',
   actualStart: '2027-03-15',
   actualFinish: null,
   tf: -1,
@@ -170,6 +177,10 @@ assert.deepEqual(first.rows.get('7'), {
 })
 const second = first.rows.get('8')
 assert.equal(second.start, null)
+assert.equal(second.earlyStart, null)
+assert.equal(second.earlyFinish, '2027-03-22')
+assert.equal(second.lateStart, null)
+assert.equal(second.lateFinish, null)
 assert.equal(second.blStartVar, null)
 assert.equal(second.blFinishVar, 2)
 assert.equal(second.prevFloatVar, null)
@@ -226,6 +237,56 @@ const sparse = {
   },
 }
 const ss = calculate(sparse)
+const dates = (row) => [row.earlyStart, row.earlyFinish, row.lateStart, row.lateFinish]
+const blankDates = [null, null, null, null]
+assert.deepEqual(dates(ss.rows.get('1')), blankDates, 'No actual or reference dates substituted')
+const raw = { task_id: 't', task_code: 'A', proj_id: '101' }
+const dated = { ...raw, early_start_date: '2028-02-29', late_end_date: '2028-03-04' }
+const fromTable = (tasks, rows = [{ t: raw }]) =>
+  calculate({ analysis: { tables: { TASK: { rows: tasks } } }, tracker: { rows } }).rows
+assert.deepEqual(dates(calculate({ analysis: { traceTasks: [dated] } }).rows.get('t')), [
+  '2028-02-29',
+  null,
+  null,
+  '2028-03-04',
+])
+assert.deepEqual(dates(fromTable([dated]).get('t')), ['2028-02-29', null, null, '2028-03-04'])
+for (const tasks of [
+  [dated, dated],
+  [{ ...dated, proj_id: '102' }],
+  [{ ...dated, task_code: 'B' }],
+  [{ ...dated, task_id: 'x' }],
+]) {
+  assert.deepEqual(dates(fromTable(tasks).get('t')), blankDates)
+}
+const duplicates = fromTable([dated], [{ t: raw, earlyStart: '2027-01-02' }, { t: raw }])
+assert.deepEqual(dates(duplicates.get('@row-0')), ['2027-01-02', null, null, null])
+assert.deepEqual(dates(duplicates.get('@row-1')), blankDates)
+const prepared = fromTable(
+  [],
+  [
+    {
+      t: { ...raw, lateStartDate: '2028-03-02', lateFinish: '2028-03-10' },
+      earlyStart: '2028-02-29',
+      earlyFinishDate: '2028-03-05',
+    },
+  ],
+)
+assert.deepEqual(dates(prepared.get('t')), ['2028-02-29', '2028-03-05', '2028-03-02', '2028-03-10'])
+assert.deepEqual(
+  dates(
+    fromTable([
+      {
+        ...raw,
+        early_start_date: '2027-02-29',
+        early_end_date: '0000-01-01',
+        late_start_date: 'bad',
+        late_end_date: '2027-14-01',
+      },
+    ]).get('t'),
+  ),
+  blankDates,
+)
 for (const k of ['original', 'tf', 'actual', 'atCompletion', 'blDurationVar', 'blFloatVar', 'activityPct'])
   assert.equal(ss.rows.get('1')[k], null, k + ' missing should be blank')
 assert.equal(ss.rows.get('1').blStartVar, -1)
@@ -311,6 +372,7 @@ const orphan = {
   task_type: 'TT_FinMile',
   status_code: 'TK_Complete',
   act_end_date: '2027-03-21',
+  late_end_date: '2027-03-23',
   target_drtn_hr_cnt: 16,
   total_float_hr_cnt: 24,
   clndr_id: '5',
@@ -343,6 +405,7 @@ assert.equal(missing.task.tf, null)
 assert.equal(missing.row.wbs, 'Closeout')
 assert.equal(missing.row.code, 'Missing')
 assert.equal(missing.row.status, 'Reference only')
+assert.deepEqual(dates(missing.row), blankDates)
 assert.equal(missing.row.blStart, null)
 assert.equal(missing.row.blFinish, '2027-03-21')
 assert.equal(missing.row.blDuration, 2)
@@ -368,5 +431,5 @@ assert.equal(dupCurrent.baselineOnly.size, 0)
 assert.equal(dupRef.baselineOnly.size, 0)
 assert.equal(ss.baselineOnly.size, 0)
 console.log(
-  'PASS Filters column values, signed variances, calendars, percentages, missing evidence, scoped versions and duplicate IDs',
+  'PASS Filters column values, early and late dates, signed variances, calendars, percentages, missing evidence, scoped versions and duplicate IDs',
 )

@@ -17,15 +17,15 @@ Function('exports', outputText)(m)
 
 const expected = [
   'code name status wbs group calendar',
-  'original remaining actual atCompletion start finish actualStart actualFinish tf freeFloat',
+  'original remaining actual atCompletion start finish earlyStart earlyFinish lateStart lateFinish actualStart actualFinish tf freeFloat',
   'blStart blFinish blDuration blFloat prevStart prevFinish prevDuration prevFloat',
   'blStartVar blFinishVar blDurationVar blFloatVar prevStartVar prevFinishVar prevDurationVar prevFloatVar',
   'activityPct physicalPct preds succs constraints floatPath floatOrder startOutcome finishOutcome',
 ]
   .join(' ')
   .split(' ')
-assert.equal(m.catalog.length, 41)
-assert.equal(m.byKey.size, 41)
+assert.equal(m.catalog.length, 45)
+assert.equal(m.byKey.size, 45)
 assert.deepEqual(Array.from(m.byKey.keys()).sort(), expected.slice().sort())
 for (const c of m.catalog) {
   assert(c.label && c.short && c.group)
@@ -39,6 +39,7 @@ for (const c of m.catalog) {
 assert.deepEqual(
   m.layouts.map((v) => v.name),
   [
+    'All Activities',
     'Standard',
     'Critical Path Review',
     'Forensic Analysis',
@@ -57,18 +58,31 @@ for (const { layout } of m.layouts) {
     layout.keys,
   )
 }
+assert.deepEqual(m.layouts[0].layout.keys, 'code name start finish original remaining tf'.split(' '))
+assert.equal(m.layouts[0].layout.allActivities, true)
+assert.equal(m.layouts[m.standardIndex].name, 'Standard')
+assert.equal(m.standard().allActivities, undefined)
+for (const key of ['earlyStart', 'earlyFinish', 'lateStart', 'lateFinish']) {
+  const col = m.byKey.get(key)
+  assert.equal(col.kind, 'date')
+  assert.equal(col.group, 'Dates')
+  assert(m.layouts.every((l) => !l.layout.keys.includes(key)))
+  assert.equal(m.showValue('2028-02-29', col), '29 Feb 28')
+  assert(m.validRule({ key, op: 'On or before', value: '2028-02-29', end: '' }))
+  assert(!m.validRule({ key, op: 'On or before', value: '2027-02-29', end: '' }))
+}
 assert.deepEqual(m.standard().keys, ['code', 'name', 'start', 'finish', 'tf'])
 assert(m.standard(true).keys.includes('wbs'))
 assert.deepEqual(
-  m.layouts[6].layout.keys.slice(2),
+  m.layouts[7].layout.keys.slice(2),
   m.catalog.filter((c) => c.variance).map((c) => c.key),
 )
-assert(m.layouts[1].layout.keys.includes('floatPath'))
-assert(m.layouts[2].layout.keys.includes('prevFloatVar'))
-assert(m.layouts[3].layout.keys.includes('atCompletion'))
-assert(m.layouts[4].layout.keys.includes('blFinishVar'))
+assert(m.layouts[2].layout.keys.includes('floatPath'))
+assert(m.layouts[3].layout.keys.includes('prevFloatVar'))
+assert(m.layouts[4].layout.keys.includes('atCompletion'))
+assert(m.layouts[5].layout.keys.includes('blFinishVar'))
 for (const key of 'code name blStart actualStart startOutcome blFinish actualFinish finishOutcome status'.split(' ')) {
-  assert(m.layouts[5].layout.keys.includes(key), 'Planned vs. Achieved missing ' + key)
+  assert(m.layouts[6].layout.keys.includes(key), 'Planned vs. Achieved missing ' + key)
 }
 
 // Restoration from browser storage should accept only catalog keys,
@@ -242,5 +256,5 @@ assert.deepEqual(none.groups, [])
 assert.deepEqual(m.exportRows(none, values), [])
 assert.equal(JSON.stringify([input, Array.from(values)]), original)
 console.log(
-  'PASS 41 columns, 7 presets, safe layout restore, frozen reordering, typed rules, grouped sorting, path gaps and ordered export',
+  'PASS 45 columns, 8 presets, safe layout restore, frozen reordering, typed rules, grouped sorting, path gaps and ordered export',
 )

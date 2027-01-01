@@ -9,6 +9,7 @@ export type Layout = {
   widths: Record<string, number>
   freeze: boolean
   report?: 'planned' | 'variance'
+  allActivities?: true
 }
 export type NamedLayout = { name: string; layout: Layout }
 export type ColumnRule = { key: string; op: string; value: string; end: string }
@@ -84,6 +85,10 @@ export const catalog: Column[] = [
   d('atCompletion', 'At completion duration (wd)', 165, 'number', 'At completion'),
   dt('start', 'Start', 96, 'date'),
   dt('finish', 'Finish', 96, 'date'),
+  dt('earlyStart', 'Early Start', 121, 'date'),
+  dt('earlyFinish', 'Early Finish', 122, 'date'),
+  dt('lateStart', 'Late Start', 120, 'date'),
+  dt('lateFinish', 'Late Finish', 120, 'date'),
   dt('actualStart', 'Actual start', 129, 'date'),
   dt('actualFinish', 'Actual finish', 134, 'date'),
   tf('tf', 'Total float (wd)', 119, 'number', 'Total float'),
@@ -105,6 +110,7 @@ export const catalog: Column[] = [
 export const byKey = new Map(catalog.map((c) => [c.key, c]))
 export const identity = (k: string) => k === 'code' || k === 'name'
 export const layouts = [
+  ['All Activities', 'code name start finish original remaining tf'],
   ['Standard', 'code name start finish tf'],
   [
     'Critical Path Review',
@@ -134,6 +140,7 @@ export const layouts = [
       keys: keys.split(' '),
       widths: {},
       freeze: true,
+      ...(name === 'All Activities' ? { allActivities: true as const } : {}),
       ...(name === 'Planned vs. Achieved'
         ? { report: 'planned' as const }
         : name === 'Variance'
@@ -142,8 +149,10 @@ export const layouts = [
     },
   }),
 )
+export const standardIndex = layouts.findIndex((l) => l.name === 'Standard')
+const defaultLayout = layouts[standardIndex].layout
 export const standard = (table = false): Layout =>
-  table ? { ...layouts[0].layout, keys: 'code name wbs group start finish tf status'.split(' ') } : layouts[0].layout
+  table ? { ...defaultLayout, keys: 'code name wbs group start finish tf status'.split(' ') } : defaultLayout
 export function colWidth(key: string, width: number) {
   const col = byKey.get(key)
   return Math.max(
@@ -167,6 +176,7 @@ export function cleanLayout(input: unknown): Layout | null {
     keys: freeze ? [...keys.filter(identity), ...keys.filter((k) => !identity(k))] : keys,
     widths,
     freeze,
+    ...(b.allActivities === true && !b.report ? { allActivities: true as const } : {}),
     ...(b.report === 'planned' || b.report === 'variance' ? { report: b.report } : {}),
   }
 }

@@ -29,6 +29,7 @@ import {
   reposition,
   showValue,
   standard,
+  standardIndex,
   validRule,
   visibleOutput,
   type Column,
@@ -51,6 +52,12 @@ type PersonalLayout = NamedLayout & { order?: Arrangement }
 type Preferences = { current: Layout | null; layouts: PersonalLayout[]; order: Arrangement }
 const blankPrefs = (): Preferences => ({ current: null, layouts: [], order: basic() })
 const autoRefs: RefChoice = { baseline: '', previous: '' }
+const entireSchedule = (): Arrangement => ({
+  ...basic(),
+  whole: true,
+  mode: 'list',
+  sorts: [{ key: 'finish', order: 'asc' }],
+})
 function readPrefs(key: string) {
   const result = blankPrefs()
   if (!key) return result
@@ -214,9 +221,23 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
     [view, cells, query.rules, fields, activeOrder],
   )
   function arrange(next: Arrangement) {
-    const clean = readOrder(next)
+    let clean = readOrder(next)
     if (variance) scope(!clean.whole)
-    setPrefs((prev) => ({ ...prev, order: { ...clean, whole: !planned && !variance && clean.whole } }))
+    // A filter or trace needs its original path order when leaving this preset.
+    const leavingAll = layout.allActivities && whole && !clean.whole
+    if (
+      leavingAll &&
+      clean.mode === 'list' &&
+      clean.sorts.length === 1 &&
+      clean.sorts[0].key === 'finish' &&
+      clean.sorts[0].order === 'asc'
+    )
+      clean = basic()
+    setPrefs((prev) => ({
+      ...prev,
+      current: leavingAll ? { ...layout, allActivities: undefined } : prev.current,
+      order: { ...clean, whole: !planned && !variance && clean.whole },
+    }))
     setQuery((q) => ({ rules: q.rules }))
   }
   function apply(next: Layout, saved = prefs.layouts, comparison = refs, savedOrder = order) {
@@ -371,6 +392,9 @@ const groups = Array.from(new Set(catalog.map((c) => c.group)))
 function LayoutPicker({ grid, close }: { grid: Grid; close: () => void }) {
   const [draft, set] = useState<Layout>(grid.layout),
     [drafts, save] = useState(grid.prefs.layouts)
+  // Only an explicit preset choice clears filters. Editing widths, changing
+  // columns or opening a saved filter must leave the current conditions intact.
+  const [unfiltered, resetOnApply] = useState(false)
   const [storedOrder, chooseOrder] = useState<Arrangement | undefined>(undefined)
   const [ref, setRef] = useState(grid.refs),
     [q, search] = useState(''),
@@ -378,7 +402,19 @@ function LayoutPicker({ grid, close }: { grid: Grid; close: () => void }) {
     [hint, tell] = useState('')
   const [selected, pick] = useState(() => {
       const i = layouts.findIndex(
-        (l) => l.layout.keys.join(' ') === draft.keys.join(' ') && draft.freeze && !Object.keys(draft.widths).length,
+        (l) =>
+          (!l.layout.allActivities ||
+            (grid.whole &&
+              grid.layout.allActivities &&
+              !grid.query.rules.length &&
+              !grid.query.sort &&
+              grid.order.mode === 'list' &&
+              grid.order.sorts.length === 1 &&
+              grid.order.sorts[0].key === 'finish' &&
+              grid.order.sorts[0].order === 'asc')) &&
+          l.layout.keys.join(' ') === draft.keys.join(' ') &&
+          draft.freeze &&
+          !Object.keys(draft.widths).length,
       )
       return i < 0 ? '' : 'p' + i
     }),
@@ -401,7 +437,12 @@ function LayoutPicker({ grid, close }: { grid: Grid; close: () => void }) {
   function choose(v: string) {
     const l = v.startsWith('u') ? drafts[+v.slice(1)] : layouts[+v.slice(1)]
     if (!l) return
-    chooseOrder(v.startsWith('u') ? drafts[+v.slice(1)].order : undefined)
+    const personal = v.startsWith('u')
+    const all = !personal && l.layout.allActivities === true
+    resetOnApply(all)
+    chooseOrder(
+      all ? entireSchedule() : personal ? drafts[+v.slice(1)].order : grid.layout.allActivities ? basic() : undefined,
+    )
     set(l.layout)
     pick(v)
     rename(v.startsWith('u') ? l.name : '')
@@ -422,7 +463,8 @@ function LayoutPicker({ grid, close }: { grid: Grid; close: () => void }) {
       next = [{ name: n, layout: draft, order: storedOrder || grid.activeOrder }, ...next.filter((t) => t !== replace)]
     }
     grid.apply(draft, next, ref, storedOrder || grid.order)
-    if (storedOrder) grid.setQuery((q) => ({ rules: q.rules }))
+    if (unfiltered) grid.setQuery(clearColumns())
+    else if (storedOrder) grid.setQuery((q) => ({ rules: q.rules }))
     close()
   }
   return (
@@ -571,7 +613,7 @@ function LayoutPicker({ grid, close }: { grid: Grid; close: () => void }) {
             <h3>
               Shown columns <span>{ids.length}</span>
             </h3>
-            <button onClick={() => choose('p0')}>Reset to standard</button>
+            <button onClick={() => choose('p' + standardIndex)}>Reset to standard</button>
           </div>
           <div className="fc-key">
             Drag to reorder <span>Width (px)</span>
