@@ -1,612 +1,652 @@
 'use client'
-// =============================================================================
-// Portfolio page — Day 10. Platform-owner only.
-//
-// Lets Jawid (and backup support@control-lens.com) see all customer
-// organizations registered on ControlLens. Per-org stats: member counts by
-// role, project counts, primary admin contact. Click a row to drill into
-// the org's members + projects.
-//
-// This is NOT for customers. Customer Owners/Admins never see this page.
-// Hidden from Sidebar unless email is in the platform whitelist.
-//
-// Access enforcement (3 layers):
-//   1. Sidebar link hidden by perms.isPlatformOwner
-//   2. Page redirects to /dashboard if not platform owner
-//   3. SQL functions are SECURITY DEFINER and check email server-side
-// =============================================================================
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { Building2, ChevronRight, FolderOpen, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react'
+import WorkspaceDialog from '@/components/WorkspaceDialog'
 import { usePermissions } from '@/lib/usePermissions'
+import { createClient } from '@/lib/supabase/client'
 import {
-  loadPortfolio, loadOrgMembersForPlatformOwner, loadOrgProjectsForPlatformOwner,
-  createCompanyAsPlatformOwner, deleteCompanyAsPlatformOwner,
-  PortfolioOrg, PortfolioMember, PortfolioProject,
+  createCompanyAsPlatformOwner,
+  deleteCompanyAsPlatformOwner,
+  type PortfolioMember,
+  type PortfolioOrg,
+  type PortfolioProject,
 } from '@/lib/supabase/db'
 
-export default function PortfolioPage() {
+const blue =
+  'inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50'
+const plain =
+  'inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50'
+const field = 'mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-normal'
+const count = (n: number) => Number(n).toLocaleString('en-US')
+function date(value: string) {
+  const d = new Date(value)
+  return value && Number.isFinite(d.getTime())
+    ? d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    : '—'
+}
+
+// These platform RPCs enforce owner access again in Supabase. Keep transport and
+// access errors distinct from empty lists (the legacy read helpers conflate them).
+async function ownerClient(userId: string) {
+  const client = createClient()
+  const { data, error } = await client.auth.getUser()
+  if (error || data.user?.id !== userId) throw new Error('Session changed')
+  return client
+}
+type Directory = 'platform_portfolio' | 'platform_org_members' | 'platform_org_projects'
+async function readRows<T>(
+  client: ReturnType<typeof createClient>,
+  rpc: Directory,
+  signal: AbortSignal,
+  orgId?: string,
+) {
+  const params = orgId ? { p_org_id: orgId } : {}
+  const key = rpc === 'platform_portfolio' ? 'org_id' : rpc === 'platform_org_members' ? 'user_id' : 'project_id'
+  // Earlier installations may return a JSON array instead of a set of rows.
+  // Use their original RPC shape unless a declared total requires pagination.
+  const first = await client.rpc(rpc, params, { count: 'exact' }).abortSignal(signal)
+  if (first.error || !Array.isArray(first.data)) throw new Error('Directory unavailable')
+  if (first.count == null || first.data.length >= first.count) return first.data as T[]
+  const rows: T[] = []
+  const seen = new Set<string>()
+  while (!signal.aborted) {
+    const {
+      data,
+      error,
+      count: total,
+    } = await client
+      .rpc(rpc, params, { count: 'exact' })
+      .order(key)
+      .range(rows.length, rows.length + 249)
+      .abortSignal(signal)
+    if (error || !Array.isArray(data)) throw new Error('Directory unavailable')
+    for (const row of data) {
+      if (!row?.[key] || seen.has(row[key])) throw new Error('Directory changed')
+      seen.add(row[key])
+      rows.push(row as T)
+    }
+    if (rows.length >= (total ?? first.count)) return rows
+    if (!data.length) throw new Error('Incomplete directory')
+  }
+  throw new Error('Cancelled')
+}
+
+export default function CompaniesPage() {
   const router = useRouter()
-  const perms = usePermissions()
-  const [orgs, setOrgs] = useState<PortfolioOrg[]>([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
-  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null)
-  const [drillMembers, setDrillMembers] = useState<PortfolioMember[]>([])
-  const [drillProjects, setDrillProjects] = useState<PortfolioProject[]>([])
-  const [drillLoading, setDrillLoading] = useState(false)
-
-  // Day 10 — Add Company modal state
-  const [showAddCompany, setShowAddCompany] = useState(false)
-  const [newCompanyName, setNewCompanyName] = useState('')
-  const [newOwnerEmail, setNewOwnerEmail] = useState('')
-  const [newOwnerName, setNewOwnerName] = useState('')
-  const [newAccountType, setNewAccountType] = useState<'team' | 'enterprise'>('team')
-  const [creating, setCreating] = useState(false)
-  const [createError, setCreateError] = useState('')
-  const [createSuccess, setCreateSuccess] = useState<{ companyName: string; ownerEmail: string; acceptUrl: string } | null>(null)
-
-  // Day 11 — Delete Company modal state
-  const [showDeleteCompany, setShowDeleteCompany] = useState(false)
-  const [deleteConfirmText, setDeleteConfirmText] = useState('')
-  const [deleting, setDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState('')
-
+  const permissions = usePermissions()
+  const allowed = permissions.isPlatformOwner && permissions.isAuthenticated && !!permissions.user?.id
   useEffect(() => {
-    if (perms.loading) return
-    if (!perms.isPlatformOwner) {
-      router.replace('/dashboard')
-      return
-    }
-    setLoading(true)
-    loadPortfolio().then(list => {
-      setOrgs(list)
-      setLoading(false)
-    })
-  }, [perms.loading, perms.isPlatformOwner, router])
+    if (!permissions.loading && !allowed) router.replace('/dashboard/workspace')
+  }, [permissions.loading, allowed, router])
+  if (permissions.loading)
+    return (
+      <p role="status" className="p-5 text-sm text-slate-600">
+        Checking access…
+      </p>
+    )
+  if (!allowed || !permissions.user) return null
+  // A change in signed-in account must discard all open dialogs and customer data.
+  return <Companies key={permissions.user.id} userId={permissions.user.id} currentId={permissions.user.orgId} />
+}
 
+function Companies({ userId, currentId }: { userId: string; currentId: string | null }) {
+  const [rows, setRows] = useState<PortfolioOrg[] | null>(null)
+  const [error, setError] = useState(false)
+  const [query, setQuery] = useState('')
+  const [revision, setRevision] = useState(0)
+  const [selected, setSelected] = useState<PortfolioOrg | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [notice, setNotice] = useState('')
+  function reload() {
+    setRows(null)
+    setError(false)
+    setRevision((n) => n + 1)
+  }
   useEffect(() => {
-    if (!selectedOrgId) {
-      setDrillMembers([])
-      setDrillProjects([])
-      return
-    }
-    setDrillLoading(true)
-    Promise.all([
-      loadOrgMembersForPlatformOwner(selectedOrgId),
-      loadOrgProjectsForPlatformOwner(selectedOrgId),
-    ]).then(([m, p]) => {
-      setDrillMembers(m)
-      setDrillProjects(p)
-      setDrillLoading(false)
-    })
-  }, [selectedOrgId])
+    const controller = new AbortController()
+    const signal = controller.signal
+    void ownerClient(userId)
+      .then((client) => readRows<PortfolioOrg>(client, 'platform_portfolio', signal))
+      .then((list) => {
+        if (!signal.aborted)
+          setRows(list.sort((a, b) => a.org_name.localeCompare(b.org_name, undefined, { numeric: true })))
+      })
+      .catch(() => {
+        if (!signal.aborted) setError(true)
+      })
+    return () => controller.abort()
+  }, [userId, revision])
 
-  // Block render while we check perms (avoids flash of content for non-owners)
-  if (perms.loading) {
-    return <div className="flex items-center justify-center h-full text-sm text-slate-500">Loading...</div>
-  }
-  if (!perms.isPlatformOwner) {
-    return null  // useEffect already redirected
-  }
-
-  const filtered = search.trim()
-    ? orgs.filter(o =>
-        o.org_name.toLowerCase().includes(search.toLowerCase()) ||
-        (o.primary_admin_email || '').toLowerCase().includes(search.toLowerCase()))
-    : orgs
-
-  // Aggregate stats across all orgs
-  const totalOrgs = orgs.length
-  const totalUsers = orgs.reduce((sum, o) => sum + o.total_members, 0)
-  const totalProjects = orgs.reduce((sum, o) => sum + o.project_count, 0)
-  const totalActiveProjects = orgs.reduce((sum, o) => sum + o.active_project_count, 0)
-  const personalOrgs = orgs.filter(o => o.account_type === 'personal').length
-
-  const selectedOrg = orgs.find(o => o.org_id === selectedOrgId) || null
-
-  async function handleCreateCompany() {
-    setCreateError('')
-    if (!newCompanyName.trim()) { setCreateError('Enter a company name'); return }
-    if (!newOwnerEmail.trim()) { setCreateError('Enter an owner email'); return }
-
-    setCreating(true)
-    const result = await createCompanyAsPlatformOwner({
-      companyName: newCompanyName.trim(),
-      ownerEmail: newOwnerEmail.trim(),
-      ownerName: newOwnerName.trim() || undefined,
-      accountType: newAccountType,
-    })
-    setCreating(false)
-
-    if (!result.ok) {
-      setCreateError(result.error || 'Failed to create company')
-      return
-    }
-    setCreateSuccess({
-      companyName: newCompanyName.trim(),
-      ownerEmail: newOwnerEmail.trim(),
-      acceptUrl: result.acceptUrl || '',
-    })
-  }
-
-  async function handleDeleteCompany() {
-    if (!selectedOrg) return
-    setDeleteError('')
-
-    // Safety: require exact company-name match
-    if (deleteConfirmText.trim() !== selectedOrg.org_name) {
-      setDeleteError(`Type the company name exactly: ${selectedOrg.org_name}`)
-      return
-    }
-
-    setDeleting(true)
-    const result = await deleteCompanyAsPlatformOwner(selectedOrg.org_id)
-    setDeleting(false)
-
-    if (!result.ok) {
-      setDeleteError(result.error || 'Failed to delete company')
-      return
-    }
-
-    // Success: close everything, refresh
-    setShowDeleteCompany(false)
-    setDeleteConfirmText('')
-    setSelectedOrgId(null)
-    loadPortfolio().then(setOrgs)
-  }
+  const search = query.trim().toLowerCase()
+  const filtered = (rows || []).filter((o) =>
+    [o.org_name, o.primary_admin_name, o.primary_admin_email, o.org_id].some(
+      (value) => value && value.toLowerCase().includes(search),
+    ),
+  )
+  const total = (key: 'total_members' | 'active_project_count' | 'project_count' | 'version_count') =>
+    count((rows || []).reduce((sum, o) => sum + Number(o[key] || 0), 0))
+  const personal = (rows || []).filter((o) => o.account_type === 'personal').length
 
   return (
-    <div className="flex flex-col h-full bg-slate-50">
-      <div className="bg-white border-b border-slate-200 px-6 h-14 flex items-center flex-shrink-0">
-        <div>
-          <span className="font-bold text-slate-900 text-base">🌐 Platform Portfolio</span>
-          <span className="text-slate-400 text-sm ml-2">· Cross-org view (ControlLens staff only)</span>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <input
-            type="text"
-            placeholder="Search company name or admin email..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs w-72 focus:outline-none focus:border-blue-500"
-          />
-          <button
-            onClick={() => { setShowAddCompany(true); setCreateError(''); setCreateSuccess(null) }}
-            className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5">
-            <span className="text-base leading-none">+</span> Add Company
-          </button>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-7xl mx-auto">
-          {/* Aggregate stats */}
-          <div className="grid grid-cols-5 gap-3 mb-6">
-            <StatCard label="Companies" value={totalOrgs} subtitle={`${totalOrgs - personalOrgs} active · ${personalOrgs} personal`} color="blue" />
-            <StatCard label="Users" value={totalUsers} subtitle="across all orgs" color="emerald" />
-            <StatCard label="Projects" value={totalProjects} subtitle={`${totalActiveProjects} active`} color="amber" />
-            <StatCard label="Total Versions" value={orgs.reduce((s, o) => s + o.version_count, 0)} subtitle="all schedules" color="slate" />
-            <StatCard label="Personal Orgs" value={personalOrgs} subtitle="auto-created workspaces" color="slate" subdued />
+    <main
+      className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 text-sm text-slate-900 md:p-6"
+      data-navigation-controls
+    >
+      <div className="mx-auto max-w-[1440px] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[#102d4b]">Companies</h1>
+            <p className="mt-1 text-xs text-slate-600">
+              Platform owner access · Manage company workspaces and owner invitations.
+            </p>
           </div>
-
-          {loading ? (
-            <div className="bg-white rounded-xl p-8 text-center text-sm text-slate-500">Loading portfolio...</div>
-          ) : filtered.length === 0 ? (
-            <div className="bg-white rounded-xl p-12 text-center">
-              <div className="text-4xl mb-3">🏢</div>
-              <div className="text-lg font-bold text-slate-700 mb-2">
-                {orgs.length === 0 ? 'No companies registered yet' : 'No matches'}
-              </div>
-              <div className="text-sm text-slate-500">
-                {orgs.length === 0
-                  ? 'Customer organizations will appear here as they sign up.'
-                  : 'Try a different search term.'}
-              </div>
-            </div>
-          ) : (
-            <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200">
-                  <tr>
-                    <th className="text-left text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-2.5">Company</th>
-                    <th className="text-left text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-2.5">Primary Admin</th>
-                    <th className="text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-3 py-2.5">Owners</th>
-                    <th className="text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-3 py-2.5">Admins</th>
-                    <th className="text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-3 py-2.5">PMs</th>
-                    <th className="text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-3 py-2.5">Viewers</th>
-                    <th className="text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-3 py-2.5">Projects</th>
-                    <th className="text-left text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-3 py-2.5">Created</th>
-                    <th className="text-right text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-3 py-2.5"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map(o => (
-                    <tr key={o.org_id} className="border-b border-slate-100 last:border-0 hover:bg-blue-50/30 cursor-pointer"
-                      onClick={() => setSelectedOrgId(o.org_id === selectedOrgId ? null : o.org_id)}>
-                      <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900 text-sm">{o.org_name}</div>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <span className={`text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${
-                            o.account_type === 'personal'
-                              ? 'bg-slate-100 text-slate-500'
-                              : o.account_type === 'enterprise'
-                                ? 'bg-purple-100 text-purple-700'
-                                : 'bg-blue-100 text-blue-700'
-                          }`}>{o.account_type || 'team'}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{o.org_id.slice(0, 8)}…</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {o.primary_admin_email ? (
-                          <>
-                            <div className="text-xs font-semibold text-slate-700">{o.primary_admin_name || '—'}</div>
-                            <div className="text-[10px] text-slate-500">{o.primary_admin_email}</div>
-                          </>
-                        ) : (
-                          <span className="text-slate-300 text-xs italic">No admin yet</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <span className="text-sm font-bold text-blue-700">{o.owner_count}</span>
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <span className="text-sm font-bold text-emerald-700">{o.admin_count}</span>
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <span className="text-sm font-bold text-amber-700">{o.pm_count}</span>
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <span className="text-sm font-bold text-slate-500">{o.viewer_count}</span>
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <div className="text-sm font-bold text-slate-700">{o.project_count}</div>
-                        {o.active_project_count !== o.project_count && (
-                          <div className="text-[9px] text-slate-400">{o.active_project_count} active</div>
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-[10px] text-slate-500 italic whitespace-nowrap">
-                        {new Date(o.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </td>
-                      <td className="px-3 py-3 text-right">
-                        <span className="text-[10px] text-blue-600 font-bold">{selectedOrgId === o.org_id ? '▾' : '▸'}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Drill-down panel */}
-          {selectedOrg && (
-            <div className="mt-4 bg-white border border-blue-300 rounded-xl shadow-sm p-5">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <div className="font-bold text-slate-900 text-base">{selectedOrg.org_name}</div>
-                  <div className="text-xs text-slate-500">{selectedOrg.total_members} members · {selectedOrg.project_count} projects · {selectedOrg.version_count} versions uploaded</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => { setShowDeleteCompany(true); setDeleteConfirmText(''); setDeleteError('') }}
-                    className="text-xs font-semibold text-red-600 hover:text-white hover:bg-red-600 border border-red-200 hover:border-red-600 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5"
-                    title="Delete this company permanently">
-                    🗑 Delete Company
-                  </button>
-                  <button onClick={() => setSelectedOrgId(null)}
-                    className="text-slate-400 hover:text-slate-700 text-xl leading-none px-1">×</button>
-                </div>
-              </div>
-
-              {drillLoading ? (
-                <div className="text-sm text-slate-500 py-4 text-center">Loading details...</div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Members */}
-                  <div>
-                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Members ({drillMembers.length})</div>
-                    <div className="bg-slate-50 rounded-lg overflow-hidden">
-                      {drillMembers.length === 0 ? (
-                        <div className="text-xs text-slate-400 italic p-3">No members in this org.</div>
-                      ) : (
-                        drillMembers.map(m => (
-                          <div key={m.user_id} className="flex items-center gap-2 px-3 py-2 border-b border-slate-200 last:border-0 text-xs">
-                            <span className={
-                              'text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wide ' +
-                              (m.role === 'owner' ? 'bg-blue-100 text-blue-700' :
-                               m.role === 'admin' ? 'bg-emerald-100 text-emerald-700' :
-                               m.role === 'pm' ? 'bg-amber-100 text-amber-700' :
-                               'bg-slate-200 text-slate-600')
-                            }>{m.role}</span>
-                            <div className="flex-1 min-w-0">
-                              <div className="font-semibold text-slate-800 truncate">{m.name || m.email.split('@')[0]}</div>
-                              <div className="text-[10px] text-slate-500 truncate">{m.email}</div>
-                            </div>
-                            <div className="text-[10px] text-slate-400 italic whitespace-nowrap">
-                              {new Date(m.joined_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Projects */}
-                  <div>
-                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Projects ({drillProjects.length})</div>
-                    <div className="bg-slate-50 rounded-lg overflow-hidden">
-                      {drillProjects.length === 0 ? (
-                        <div className="text-xs text-slate-400 italic p-3">No projects in this org yet.</div>
-                      ) : (
-                        drillProjects.map(p => (
-                          <div key={p.project_id} className="px-3 py-2 border-b border-slate-200 last:border-0 text-xs">
-                            <div className="flex items-center gap-2">
-                              <div className="font-semibold text-slate-800 flex-1 min-w-0 truncate">{p.name}</div>
-                              <span className="text-[9px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">{p.status}</span>
-                            </div>
-                            <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-500">
-                              <span className="font-mono">{p.project_code}</span>
-                              <span>·</span>
-                              <span>{p.version_count} version{p.version_count === 1 ? '' : 's'}</span>
-                              <span>·</span>
-                              <span className="italic">{p.created_by_email}</span>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Footer note */}
-          <div className="mt-6 text-[10px] text-slate-400 text-center italic">
-            Platform owner view — visible only to ControlLens staff. Customers cannot see this page.
+          <div className="flex items-center gap-2">
+            <button type="button" className={plain} disabled={!rows && !error} onClick={reload}>
+              <RefreshCw size={15} aria-hidden /> Refresh
+            </button>
+            <button
+              type="button"
+              className={blue}
+              onClick={() => {
+                setNotice('')
+                setAdding(true)
+              }}
+            >
+              <Plus size={16} aria-hidden /> Add company
+            </button>
           </div>
         </div>
-      </div>
-
-      {/* ============================================================
-          Add Company modal — Day 10
-          Platform Owner creates a new customer org + invitation in one
-          shot. The owner-to-be gets a link; clicking it lands them
-          directly in their new company org as Owner.
-          ============================================================ */}
-      {showAddCompany && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-          onClick={() => setShowAddCompany(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full" onClick={e => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-slate-900 text-base">Add Customer Company</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Creates a new org + invitation for the owner-to-be</div>
-              </div>
-              <button onClick={() => setShowAddCompany(false)}
-                className="text-slate-400 hover:text-slate-700 text-2xl leading-none">×</button>
-            </div>
-
-            <div className="p-5">
-              {createSuccess ? (
-                <div className="space-y-3">
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
-                    <div className="text-sm font-bold text-emerald-900 mb-1">✓ {createSuccess.companyName} created</div>
-                    <div className="text-xs text-emerald-800 leading-relaxed">
-                      Send this invitation link to <strong>{createSuccess.ownerEmail}</strong>. When they click it and sign up, they'll land directly in their new {createSuccess.companyName} workspace as Owner.
-                    </div>
-                  </div>
-                  <div className="bg-slate-50 border border-slate-200 rounded p-3">
-                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Invitation link</div>
-                    <div className="font-mono text-[10px] text-slate-700 break-all">{createSuccess.acceptUrl}</div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => {
-                        if (navigator.clipboard) {
-                          navigator.clipboard.writeText(createSuccess.acceptUrl).then(() => {
-                            alert('Invitation link copied to clipboard!')
-                          })
-                        } else {
-                          window.prompt('Copy this invitation link:', createSuccess.acceptUrl)
-                        }
-                      }}
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold py-2 rounded">
-                      📋 Copy Link
-                    </button>
-                    <button
-                      onClick={() => {
-                        setCreateSuccess(null)
-                        setNewCompanyName('')
-                        setNewOwnerEmail('')
-                        setNewOwnerName('')
-                        // Reload portfolio so the new company appears
-                        loadPortfolio().then(setOrgs)
-                      }}
-                      className="flex-1 bg-white border border-slate-300 text-slate-700 text-sm font-bold py-2 rounded hover:bg-slate-50">
-                      Add Another
-                    </button>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setShowAddCompany(false)
-                      setCreateSuccess(null)
-                      loadPortfolio().then(setOrgs)
-                    }}
-                    className="w-full text-xs text-slate-500 hover:text-slate-800 mt-2">
-                    Done
-                  </button>
+        {notice && (
+          <p
+            role="status"
+            className="break-words rounded-md border border-emerald-200 bg-emerald-50 p-3 text-emerald-800"
+          >
+            {notice}
+          </p>
+        )}
+        {error ? (
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
+            Could not load companies. Check your platform permissions and connection.{' '}
+            <button type="button" onClick={reload} className="font-semibold underline">
+              Retry
+            </button>
+          </p>
+        ) : !rows ? (
+          <p role="status" className="py-6 text-slate-600">
+            Loading companies…
+          </p>
+        ) : (
+          <>
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[
+                ['Workspaces', count(rows.length), count(personal) + ' personal'],
+                ['Memberships', total('total_members'), 'Across all workspaces'],
+                ['Projects', total('project_count'), total('active_project_count') + ' active'],
+                ['Schedule versions', total('version_count'), 'Across all projects'],
+              ].map(([name, value, note]) => (
+                <div key={name} className="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                  <dt className="text-xs font-semibold text-slate-700">{name}</dt>
+                  <dd className="my-1 text-2xl font-bold tabular-nums text-[#102d4b]">{value}</dd>
+                  <dd className="text-xs text-slate-500">{note}</dd>
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Company name</label>
-                    <input
-                      type="text"
-                      value={newCompanyName}
-                      onChange={e => { setNewCompanyName(e.target.value); setCreateError('') }}
-                      placeholder="e.g. Azizi Development"
-                      className="w-full px-3 py-2 border border-slate-200 rounded text-sm focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Owner email</label>
-                    <input
-                      type="email"
-                      value={newOwnerEmail}
-                      onChange={e => { setNewOwnerEmail(e.target.value); setCreateError('') }}
-                      placeholder="e.g. admin@azizi.com"
-                      className="w-full px-3 py-2 border border-slate-200 rounded text-sm focus:outline-none focus:border-blue-500"
-                    />
-                    <div className="text-[10px] text-slate-500 mt-1">The person who will manage this company on ControlLens.</div>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Owner name <span className="text-slate-400 normal-case font-normal">· optional</span></label>
-                    <input
-                      type="text"
-                      value={newOwnerName}
-                      onChange={e => setNewOwnerName(e.target.value)}
-                      placeholder="e.g. Karim Hassan"
-                      className="w-full px-3 py-2 border border-slate-200 rounded text-sm focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Account type</label>
-                    <select
-                      value={newAccountType}
-                      onChange={e => setNewAccountType(e.target.value as 'team' | 'enterprise')}
-                      className="w-full px-3 py-2 border border-slate-200 rounded text-sm bg-white focus:outline-none focus:border-blue-500">
-                      <option value="team">Team — paid subscription</option>
-                      <option value="enterprise">Enterprise — custom contract</option>
-                    </select>
-                  </div>
-
-                  {createError && (
-                    <div className="bg-red-50 border border-red-200 text-red-800 text-xs px-3 py-2 rounded font-semibold">
-                      ⚠ {createError}
-                    </div>
-                  )}
-
-                  <div className="bg-blue-50 border border-blue-200 rounded p-3 text-[10px] text-blue-900 leading-relaxed">
-                    <strong>What happens next:</strong> ControlLens creates the org + a 7-day invitation. You copy the link and email it to {newOwnerEmail || 'them'}. When they click it and sign up, they auto-join their new {newCompanyName || 'company'} workspace as Owner.
-                  </div>
-
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      onClick={handleCreateCompany}
-                      disabled={creating || !newCompanyName.trim() || !newOwnerEmail.trim()}
-                      className="flex-1 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white text-sm font-bold py-2.5 rounded-lg">
-                      {creating ? 'Creating...' : 'Create Company'}
-                    </button>
-                    <button
-                      onClick={() => setShowAddCompany(false)}
-                      disabled={creating}
-                      className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-      {/* ============================================================
-          Delete Company modal — Day 11
-          Requires typing the exact company name as confirmation.
-          Cascades through projects, versions, members, invitations.
-          IRREVERSIBLE.
-          ============================================================ */}
-      {showDeleteCompany && selectedOrg && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
-          onClick={() => !deleting && setShowDeleteCompany(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full" onClick={e => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-red-200 flex items-center justify-between bg-red-50 rounded-t-2xl">
-              <div>
-                <div className="font-bold text-red-900 text-base">🗑 Delete Company</div>
-                <div className="text-[11px] text-red-700 mt-0.5">This action cannot be undone</div>
-              </div>
-              <button onClick={() => setShowDeleteCompany(false)} disabled={deleting}
-                className="text-red-400 hover:text-red-700 text-2xl leading-none">×</button>
-            </div>
-
-            <div className="p-5 space-y-4">
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-900 leading-relaxed">
-                You are about to permanently delete <strong>{selectedOrg.org_name}</strong> and everything inside it. This will remove:
-              </div>
-
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-700 space-y-1.5">
-                <div className="flex justify-between"><span>👥 Members</span><strong>{selectedOrg.total_members}</strong></div>
-                <div className="flex justify-between"><span>📁 Projects</span><strong>{selectedOrg.project_count}</strong></div>
-                <div className="flex justify-between"><span>📄 Schedule versions</span><strong>{selectedOrg.version_count}</strong></div>
-                <div className="flex justify-between"><span>✉ Pending invitations</span><strong>—</strong></div>
-                <div className="flex justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-200 italic">All deletions cascade. User accounts (profiles) remain in the system.</div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  Type the company name to confirm
+              ))}
+            </dl>
+            <section
+              aria-label="Company directory"
+              className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <h2 className="flex items-center gap-2 font-semibold">
+                  <Building2 size={17} className="text-blue-700" aria-hidden /> Company directory{' '}
+                  <span className="text-xs text-slate-500">
+                    {count(filtered.length)} of {count(rows.length)}
+                  </span>
+                </h2>
+                <label className="flex w-full items-center gap-2 rounded-md border border-slate-300 px-3 py-2 focus-within:border-blue-500 sm:w-80">
+                  <Search size={16} className="text-slate-500" aria-hidden />
+                  <input
+                    type="search"
+                    aria-label="Search companies or administrators"
+                    placeholder="Company, administrator or email"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    className="min-w-0 flex-1 text-sm outline-none"
+                  />
                 </label>
-                <input
-                  type="text"
-                  value={deleteConfirmText}
-                  onChange={e => { setDeleteConfirmText(e.target.value); setDeleteError('') }}
-                  placeholder={selectedOrg.org_name}
-                  disabled={deleting}
-                  className="w-full px-3 py-2 border border-slate-300 rounded text-sm focus:outline-none focus:border-red-500 font-mono"
-                  autoFocus
-                />
-                <div className="text-[10px] text-slate-500 mt-1">
-                  Must match exactly: <span className="font-mono font-bold text-slate-700">{selectedOrg.org_name}</span>
-                </div>
               </div>
-
-              {deleteError && (
-                <div className="bg-red-50 border border-red-200 text-red-800 text-xs px-3 py-2 rounded font-semibold">
-                  ⚠ {deleteError}
+              {!filtered.length ? (
+                <p className="border-t p-6 text-center text-slate-600">
+                  {rows.length ? 'No matching companies.' : 'No workspaces found.'}
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-y bg-slate-50 text-slate-600">
+                      <tr>
+                        {[
+                          'Company',
+                          'Primary admin',
+                          'Owners',
+                          'Admins',
+                          'PMs',
+                          'Viewers',
+                          'Projects',
+                          'Created',
+                          'Details',
+                        ].map((label) => (
+                          <th scope="col" key={label} className="whitespace-nowrap px-3 py-3 font-semibold">
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filtered.map((o) => (
+                        <tr key={o.org_id} className="cursor-pointer hover:bg-blue-50" onClick={() => setSelected(o)}>
+                          <th scope="row" className="min-w-[190px] max-w-xs break-words px-3 py-3">
+                            <button
+                              type="button"
+                              className="text-left text-sm font-semibold text-blue-700 hover:underline"
+                              aria-haspopup="dialog"
+                            >
+                              {o.org_name}
+                            </button>
+                            <div className="mt-1 font-normal text-slate-500">
+                              <span className="capitalize">{o.account_type || '—'}</span> · {o.org_id.slice(0, 8)}
+                              {o.org_id === currentId && (
+                                <span className="font-semibold text-emerald-700"> · Current workspace</span>
+                              )}
+                            </div>
+                          </th>
+                          <td className="px-3 py-3">
+                            {o.primary_admin_name}
+                            <div className="text-slate-500">{o.primary_admin_email || '—'}</div>
+                          </td>
+                          {[o.owner_count, o.admin_count, o.pm_count, o.viewer_count].map((value, i) => (
+                            <td key={i} className="px-3 py-3 tabular-nums">
+                              {count(value)}
+                            </td>
+                          ))}
+                          <td className="whitespace-nowrap px-3 py-3">
+                            {count(o.project_count)}
+                            <div className="text-slate-500">{count(o.active_project_count)} active</div>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 text-slate-600">{date(o.created_at)}</td>
+                          <td className="px-3 py-3">
+                            <button
+                              type="button"
+                              aria-haspopup="dialog"
+                              aria-label={'Manage ' + o.org_name}
+                              className="flex items-center gap-1 font-semibold text-blue-700"
+                            >
+                              Manage <ChevronRight size={14} aria-hidden />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
-
-              <div className="flex gap-2 pt-1">
-                <button
-                  onClick={handleDeleteCompany}
-                  disabled={deleting || deleteConfirmText.trim() !== selectedOrg.org_name}
-                  className="flex-1 bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold py-2.5 rounded-lg">
-                  {deleting ? 'Deleting...' : `Delete ${selectedOrg.org_name}`}
-                </button>
-                <button
-                  onClick={() => setShowDeleteCompany(false)}
-                  disabled={deleting}
-                  className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:text-slate-900">
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+            </section>
+          </>
+        )}
+      </div>
+      {adding && (
+        <AddCompany
+          userId={userId}
+          onClose={() => setAdding(false)}
+          onSaved={() => {
+            setQuery('')
+            reload()
+          }}
+        />
       )}
-    </div>
+      {selected && (
+        <Company
+          key={selected.org_id}
+          org={selected}
+          userId={userId}
+          current={currentId === selected.org_id}
+          close={() => setSelected(null)}
+          deleted={() => {
+            setNotice(selected.org_name + ' was deleted.')
+            setSelected(null)
+            reload()
+          }}
+        />
+      )}
+    </main>
   )
 }
 
-function StatCard({ label, value, subtitle, color, subdued }: {
-  label: string
-  value: number
-  subtitle?: string
-  color: 'blue' | 'emerald' | 'amber' | 'slate'
-  subdued?: boolean
-}) {
-  const colorMap = {
-    blue: 'text-blue-700',
-    emerald: 'text-emerald-700',
-    amber: 'text-amber-700',
-    slate: 'text-slate-700',
+function AddCompany({ userId, onClose, onSaved }: { userId: string; onClose: () => void; onSaved: () => void }) {
+  const [invitation, setInvitation] = useState<{ name: string; email: string; url: string } | null>(null)
+  const [error, setError] = useState('')
+  const [copy, setCopy] = useState('')
+  const [busy, setBusy] = useState(false)
+  const locked = useRef(false)
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (locked.current || invitation) return
+    const fields = new FormData(event.currentTarget)
+    const name = String(fields.get('company') || '').trim()
+    const email = String(fields.get('email') || '').trim()
+    if (!name || !email) {
+      setError('Enter a company name and owner email.')
+      return
+    }
+    locked.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await ownerClient(userId)
+      const result = await createCompanyAsPlatformOwner({
+        companyName: name,
+        ownerEmail: email,
+        ownerName: String(fields.get('owner') || '').trim() || undefined,
+        accountType: fields.get('type') === 'enterprise' ? 'enterprise' : 'team',
+      })
+      if (!result.ok || !result.acceptUrl) {
+        setError(result.error || 'Could not confirm creation. Check the directory before retrying.')
+        return
+      }
+      setInvitation({ name, email, url: result.acceptUrl })
+      onSaved()
+    } catch {
+      setError('Could not confirm creation. Refresh the directory before retrying.')
+    } finally {
+      setBusy(false)
+      locked.current = false
+    }
+  }
+  async function copyInvite(url: string) {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopy('Link copied.')
+    } catch {
+      setCopy('Select the link above and copy it manually.')
+    }
   }
   return (
-    <div className={`bg-white border border-slate-200 rounded-xl p-3 ${subdued ? 'opacity-80' : ''}`}>
-      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{label}</div>
-      <div className={`text-2xl font-extrabold tabular-nums mt-0.5 ${colorMap[color]}`}>{value}</div>
-      {subtitle && <div className="text-[10px] text-slate-400 mt-0.5">{subtitle}</div>}
-    </div>
+    <WorkspaceDialog title={invitation ? 'Owner invitation' : 'Add company'} busy={busy} onClose={onClose}>
+      {invitation ? (
+        <div className="space-y-4 break-words text-sm">
+          <p role="status">
+            <strong>{invitation.name}</strong> was created. Send this private invitation to{' '}
+            <strong>{invitation.email}</strong> to join as owner.
+          </p>
+          <label className="block font-semibold">
+            Invitation link
+            <textarea
+              className={field + ' font-mono text-xs'}
+              readOnly
+              rows={3}
+              onFocus={(e) => e.target.select()}
+              value={invitation.url}
+            />
+          </label>
+          {copy && (
+            <p role="status" className="text-xs text-slate-600">
+              {copy}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void copyInvite(invitation.url)} className={blue}>
+              Copy link
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCopy('')
+                setInvitation(null)
+              }}
+              className={plain}
+            >
+              Add another
+            </button>
+            <button type="button" onClick={onClose} className={plain}>
+              Done
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form className="space-y-4 text-sm" onSubmit={submit}>
+          <p className="text-slate-600">
+            CPMreview creates a separate workspace and a private invitation link. You send the link to the owner.
+          </p>
+          <fieldset className="space-y-3 font-semibold" disabled={busy}>
+            <label className="block">
+              Company name
+              <input className={field} name="company" required />
+            </label>
+            <label className="block">
+              Owner email
+              <input className={field} type="email" name="email" required />
+            </label>
+            <label className="block">
+              Owner name <span className="font-normal text-slate-500">(optional)</span>
+              <input className={field} name="owner" />
+            </label>
+            <label className="block">
+              Account type
+              <select className={field} name="type">
+                <option value="team">Team</option>
+                <option value="enterprise">Enterprise</option>
+              </select>
+            </label>
+          </fieldset>
+          {error && (
+            <p role="alert" className="break-words text-red-700">
+              {error}
+            </p>
+          )}
+          <footer className="flex justify-end gap-2">
+            <button type="button" className={plain} disabled={busy} onClick={onClose}>
+              Cancel
+            </button>
+            <button className={blue} disabled={busy}>
+              {busy ? 'Creating…' : 'Create company'}
+            </button>
+          </footer>
+        </form>
+      )}
+    </WorkspaceDialog>
+  )
+}
+
+type Details = { members: PortfolioMember[]; projects: PortfolioProject[] }
+function Company({
+  org,
+  userId,
+  current,
+  close,
+  deleted,
+}: {
+  org: PortfolioOrg
+  userId: string
+  current: boolean
+  close: () => void
+  deleted: () => void
+}) {
+  const [details, setDetails] = useState<Details | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [confirming, setConfirming] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const locked = useRef(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    const signal = controller.signal
+    setLoadFailed(false)
+    void ownerClient(userId)
+      .then(async (client) => {
+        const [members, projects] = await Promise.all([
+          readRows<PortfolioMember>(client, 'platform_org_members', signal, org.org_id),
+          readRows<PortfolioProject>(client, 'platform_org_projects', signal, org.org_id),
+        ])
+        if (!signal.aborted) setDetails({ members, projects })
+      })
+      .catch(() => {
+        if (!signal.aborted) setLoadFailed(true)
+      })
+    return () => controller.abort()
+  }, [userId, org.org_id, retry])
+  const confirmed = !!org.org_name.trim() && typed === org.org_name
+  async function remove() {
+    if (locked.current || !confirmed || !confirming) return
+    locked.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await ownerClient(userId)
+      const result = await deleteCompanyAsPlatformOwner(org.org_id)
+      if (!result.ok) {
+        setError(result.error || 'Deletion failed.')
+        return
+      }
+      deleted()
+    } catch {
+      setError('Could not confirm deletion. Refresh the directory before retrying.')
+    } finally {
+      setBusy(false)
+      locked.current = false
+    }
+  }
+  return (
+    <WorkspaceDialog title={confirming ? 'Delete company' : 'Company details'} busy={busy} onClose={close}>
+      <div className="space-y-4 break-words text-sm">
+        <div>
+          <h3 className="font-bold text-slate-900">{org.org_name}</h3>
+          <p className="mt-1 text-xs text-slate-500">{org.org_id}</p>
+          <p className="mt-1 text-xs text-slate-600">
+            {count(org.total_members)} members · {count(org.project_count)} projects · {count(org.version_count)}{' '}
+            schedule versions
+          </p>
+        </div>
+        {confirming ? (
+          <>
+            <p className="rounded-md bg-red-50 p-3 text-red-900">
+              Permanently delete this company, its projects, schedule versions, memberships and invitations? This
+              cannot be undone. User accounts will remain.
+            </p>
+            <label className="block font-semibold">
+              Type the company name exactly to confirm
+              <input
+                autoComplete="off"
+                className={field}
+                value={typed}
+                disabled={busy}
+                onChange={(e) => {
+                  setTyped(e.target.value)
+                  setError('')
+                }}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="text-red-700">
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className={plain} disabled={busy} onClick={() => setConfirming(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="rounded-md bg-red-700 px-3 py-2 font-semibold text-white disabled:opacity-40"
+                disabled={busy || !confirmed}
+                onClick={remove}
+              >
+                {busy ? 'Deleting…' : 'Permanently delete company'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {current && (
+                <Link className={blue} href="/dashboard/workspace?view=projects">
+                  Open projects
+                </Link>
+              )}
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                onClick={() => {
+                  setTyped('')
+                  setError('')
+                  setConfirming(true)
+                }}
+              >
+                <Trash2 size={14} aria-hidden /> Delete company
+              </button>
+            </div>
+            {loadFailed ? (
+              <p role="alert" className="text-red-800">
+                Could not load members and projects.{' '}
+                <button type="button" className="underline" onClick={() => setRetry((n) => n + 1)}>
+                  Retry
+                </button>
+              </p>
+            ) : !details ? (
+              <p role="status">Loading members and projects…</p>
+            ) : (
+              <>
+                <section>
+                  <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                    <FolderOpen size={16} aria-hidden /> Projects ({count(details.projects.length)})
+                  </h3>
+                  {!details.projects.length ? (
+                    <p className="text-xs text-slate-600">No projects in this workspace.</p>
+                  ) : (
+                    <ul className="max-h-48 divide-y overflow-y-auto rounded-md border text-xs">
+                      {details.projects.map((p) => (
+                        <li key={p.project_id} className="p-3">
+                          <p className="font-semibold">
+                            {p.project_code && p.project_code + ' · '}
+                            {p.name}
+                          </p>
+                          <p className="mt-1 text-slate-600">
+                            <span className="capitalize">{p.status?.replace(/_/g, ' ')}</span> ·{' '}
+                            {count(p.version_count)} versions{p.created_by_email ? ' · ' + p.created_by_email : ''}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section>
+                  <h3 className="mb-2 flex items-center gap-2 font-semibold">
+                    <Users size={16} aria-hidden /> Members ({count(details.members.length)})
+                  </h3>
+                  {!details.members.length ? (
+                    <p className="text-xs text-slate-600">No members in this workspace.</p>
+                  ) : (
+                    <ul className="max-h-48 divide-y overflow-y-auto rounded-md border text-xs">
+                      {details.members.map((m) => (
+                        <li key={m.user_id} className="p-3">
+                          <p className="font-semibold">
+                            {m.name || m.email} · <span className="capitalize text-blue-700">{m.role}</span>
+                          </p>
+                          <p className="mt-1 text-slate-600">
+                            {m.email} · Joined {date(m.joined_at)}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </WorkspaceDialog>
   )
 }

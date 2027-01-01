@@ -1,4 +1,5 @@
 'use client'
+import PortfolioNav from './PortfolioNav'
 import {useEffect,useRef,useState} from 'react'
 import {ChevronDown, ChevronRight} from 'lucide-react'
 import {workspaceAccountLabel} from '@/lib/workspaceBranding'
@@ -16,7 +17,7 @@ import {createClient} from '@/lib/supabase/client'
 export default function WorkspaceHeader({user}:{user:{name:string;company:string;initials:string}}){
  const folders=useScheduleFolders()
  const path=usePathname(),router=useRouter(),state=useProjectWorkspace(),navigation=useVersionNavigation(),permissions=usePermissions(),[error,setError]=useState('')
- const portfolio=path==='/dashboard/workspace',identity=permissions.user
+ const portfolio=['/dashboard/workspace','/dashboard/enterprise','/dashboard/portfolio','/dashboard/projects','/dashboard/settings'].includes(path),identity=permissions.user
  const {project}=state,tab=workspaceTab(path),info=project?workspaceIdentity(project):null
  const dashboard=path===PROJECT_DASHBOARD, library=isVersionsPage(path)
  const tabBar=useRef<HTMLElement>(null)
@@ -46,7 +47,7 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
    const url='/dashboard/projects?projectId='+encodeURIComponent(project.id)
    accountLinks.push(['Archived versions',url+'&view=archived'],['Deleted versions',url+'&view=deleted'])
  }
- if(permissions.isPlatformOwner)accountLinks.push(['Platform administration','/dashboard/portfolio'])
+ if(permissions.isPlatformOwner&&!portfolio)accountLinks.push(['Companies','/dashboard/portfolio'])
  const upload=permissions.can.uploadSchedule&&project&&
    <Link className="project-upload" href={scheduleUploadUrl(project.id,folders.scope)}>Upload XER</Link>
  const projectName=info?.name||'Select a project'
@@ -93,6 +94,7 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
        </div>
      </details>
    </div>
+   {portfolio&&<PortfolioNav permissions={permissions}/>}
    {tab&&<>
      <nav ref={tabBar} aria-label="Project workspace">
        {PROJECT_TABS.map(t=><Link key={t.href} href={t.href} aria-current={tab===t.label?'page':undefined}>{t.label}</Link>)}

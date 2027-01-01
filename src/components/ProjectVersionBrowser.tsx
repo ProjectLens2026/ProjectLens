@@ -112,7 +112,7 @@ export default function ProjectVersionBrowser({ projects }: { projects: Project[
   }
   const columnCount = 3 + columns.length
   return <section className="p-5 space-y-4 bg-slate-50 flex-1 overflow-auto">
-    <div className="text-sm text-slate-600"><Link href="/dashboard/enterprise" className="text-blue-600 hover:underline">Enterprise</Link> / <Link href="/dashboard/projects" onClick={()=>{setQuery('');setScope('active')}} className="text-blue-600">All projects</Link> / {focusProject ? activeProjects[0]?.name || 'Project not found' : 'Schedule versions'}</div>
+    <div className="text-sm text-slate-600"><Link href="/dashboard/workspace?view=projects" className="text-blue-600 hover:underline">Projects</Link> / <Link href="/dashboard/projects" onClick={()=>{setQuery('');setScope('active')}} className="text-blue-600">All projects</Link> / {focusProject ? activeProjects[0]?.name || 'Project not found' : 'Schedule versions'}</div>
     <div className="flex gap-4 items-center"><Link href="/dashboard/projects" onClick={()=>{setQuery('');setFrom('');setTo('');setType('all');setScope('active')}} className="text-blue-700 font-semibold">← All projects</Link>{(['active','archived','deleted'] as const).map(s=><button key={s} onClick={()=>{setScope(s);setSelected(null)}} aria-pressed={scope===s} className={scope===s?'font-bold text-blue-700':'text-slate-600'}>{s==='deleted'?'Deleted items':s==='archived'?'Archive':'Active'}</button>)}</div>
     <div className="flex flex-wrap gap-3 items-end">
       <label className="text-xs text-slate-600 flex-1 min-w-[200px]">Search projects, versions or filenames<input value={query} onChange={e => setQuery(e.target.value)} className="block mt-1 w-full border rounded-lg px-3 py-2 text-sm" placeholder="Search…" /></label>

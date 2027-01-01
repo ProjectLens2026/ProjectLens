@@ -390,7 +390,7 @@ export default function ProjectTeamModal({
                             </button>
                           </div>
                           <div className="text-[10px] text-slate-500 leading-relaxed">
-                            <strong>How it works:</strong> ControlLens generates a unique link. You copy and send it to {inviteEmail || 'them'} via email/WhatsApp. When they click and sign up, they'll auto-join your workspace as a {inviteRole === 'pm' ? 'Project Manager' : 'Viewer'} AND get access to <strong>this project only</strong>. Link expires in 7 days.
+                            <strong>How it works:</strong> CPMreview generates a unique link. You copy and send it to {inviteEmail || 'them'} via email/WhatsApp. When they click and sign up, they'll auto-join your workspace as a {inviteRole === 'pm' ? 'Project Manager' : 'Viewer'} AND get access to <strong>this project only</strong>. Link expires in 7 days.
                           </div>
                         </>
                       )}
