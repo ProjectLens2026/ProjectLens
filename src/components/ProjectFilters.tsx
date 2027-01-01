@@ -51,9 +51,11 @@ import FiltersChart from './FiltersChart'
 import './filters.css'
 import './filtersChart.css'
 import { ColumnPopup, ColumnsButton, PlanPanel, useColumnView, type Grid } from './FilterColumns'
-import { exportRows, clearColumns, standard } from '../lib/filterColumns'
+import { groupedExport } from '../lib/filterSortGroup'
+import { clearColumns, standard } from '../lib/filterColumns'
 import { excelColumns, csvColumns } from '../lib/filterColumnExport'
 import './filtersColumns.css'
+import './filtersSortGroup.css'
 
 const icons = [GitBranch, Route, Network, ListOrdered, CalendarRange, CalendarDays, SlidersHorizontal]
 const direction = ['Backward', 'Forward', 'Both'] as const
@@ -66,7 +68,7 @@ const opts = (arr: string[]) =>
 const fmt = (r: Task) => [r.code, r.name].filter(Boolean).join(' · ')
 const memoKey = 'cpmreview:filters:v1:'
 type Saved = {
-  columns?: Pick<Grid, 'layout' | 'query' | 'refs' | 'range' | 'within'>
+  columns?: Pick<Grid, 'layout' | 'query' | 'refs' | 'range' | 'within' | 'order'>
   name: string
   settings: Settings
   code: string
@@ -486,7 +488,7 @@ function FilterSession(p: DashboardSource) {
   useEffect(() => {
     setReportTable(true)
   }, [grid.layout.report])
-  const tabular = grid.allProject ? reportTable : s.table
+  const tabular = grid.allProject && !grid.whole ? reportTable : s.table
   const groups = useMemo(() => values(data.rows, 'group'), [data]),
     branches = useMemo(() => values(data.rows, 'wbs'), [data])
   const finish = useMemo(() => period(data.rows).finish, [data])
@@ -504,6 +506,7 @@ function FilterSession(p: DashboardSource) {
     patch({ ...d, mode, table: s.table, rules: mode === 6 ? [] : d.rules })
   }
   function selectMode(n: number) {
+    if (grid.whole) grid.arrange({ ...grid.activeOrder, whole: false })
     if (grid.planned) grid.apply(standard(n === 6))
     if (grid.variance) grid.scope(true)
     const bothWindows = (mode === 4 || mode === 5) && (n === 4 || n === 5)
@@ -540,7 +543,14 @@ function FilterSession(p: DashboardSource) {
       name: name.trim(),
       version: p.version.id,
       settings: s,
-      columns: { layout: grid.layout, query: grid.query, refs: grid.refs, range: grid.range, within: grid.within },
+      columns: {
+        layout: grid.layout,
+        order: grid.order,
+        query: grid.query,
+        refs: grid.refs,
+        range: grid.range,
+        within: grid.within,
+      },
       code,
       unique: !!code && data.rows.filter((t) => t.code === code).length === 1,
     }
@@ -571,13 +581,13 @@ function FilterSession(p: DashboardSource) {
   }
   function download(format: 'csv' | 'xlsx') {
     try {
-      const rows = exportRows(result, grid.cells)
+      const { columns, rows } = groupedExport(result, grid.cells, grid.cols, grid.activeOrder)
       const excel = format === 'xlsx'
       const blob = excel
-        ? new Blob([excelColumns(grid.cols, rows, grid.pinned).buffer as ArrayBuffer], {
+        ? new Blob([excelColumns(columns, rows, grid.pinned).buffer as ArrayBuffer], {
             type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           })
-        : new Blob([csvColumns(grid.cols, rows)], { type: 'text/csv;charset=utf-8' })
+        : new Blob([csvColumns(columns, rows)], { type: 'text/csv;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -589,7 +599,9 @@ function FilterSession(p: DashboardSource) {
             ? 'Planned-vs-Achieved-' + grid.range.ref + '-' + grid.range.from + '-' + grid.range.to
             : grid.variance
               ? 'Variance'
-              : modes[mode],
+              : grid.whole
+                ? 'All-activities'
+                : modes[mode],
         ]
           .filter(Boolean)
           .join('-')
@@ -693,6 +705,13 @@ function FilterSession(p: DashboardSource) {
         </nav>
         {grid.planned ? (
           <PlanPanel grid={grid} />
+        ) : grid.whole ? (
+          <div className="fc-report-head fc-varhead">
+            <span>Showing all project activities. Column filters still apply.</span>
+            <button className="flx-link" onClick={() => grid.arrange({ ...grid.activeOrder, whole: false })}>
+              Back to current filter
+            </button>
+          </div>
         ) : grid.allProject ? (
           <div className="fc-report-head fc-varhead">
             <span>Select a filter above to narrow the variance report.</span>
@@ -848,7 +867,7 @@ function FilterSession(p: DashboardSource) {
         both={!project && s.dir === 'Both'}
         target={project ? '' : s.target}
         table={tabular}
-        setView={(table) => (grid.allProject ? setReportTable(table) : patch({ table }))}
+        setView={(table) => (grid.allProject && !grid.whole ? setReportTable(table) : patch({ table }))}
         detail={(item) => {
           if (item.status === 'Reference only')
             say('This activity exists only in the reference. There is no current network to trace.')
@@ -898,7 +917,10 @@ function FilterSession(p: DashboardSource) {
                           : v.columns?.layout?.report === 'variance'
                             ? 'Variance'
                             : modes[v.settings.mode]}{' '}
-                        · {v.columns?.layout?.report === 'planned' ? 'Entire project' : v.settings.scope}
+                        ·{' '}
+                        {v.columns?.layout?.report === 'planned' || v.columns?.order?.whole
+                          ? 'Entire project'
+                          : v.settings.scope}
                       </small>
                     </button>
                     <button

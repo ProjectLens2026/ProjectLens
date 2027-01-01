@@ -36,6 +36,8 @@ import {
   ColumnInfo,
   type Grid,
 } from './FilterColumns'
+import { ArrangementInfo } from './FilterSortGroup'
+import type { RowGroup } from '../lib/filterSortGroup'
 type Props = {
   grid: Grid
   result: Output
@@ -48,7 +50,7 @@ type Props = {
   reset: () => void
 }
 type Span = { start: string; finish: string; tf?: number | null }
-type Line = { task?: Task; group?: Group; prev?: Task; rel?: Edge; index: number; summary?: Span }
+type Line = { task?: Task; group?: RowGroup; prev?: Task; rel?: Edge; index: number; summary?: Span }
 type Tick = { x: number; w: number; label: string; major: string; weekend: boolean }
 function axis(a: number, b: number, lo: number, hi: number, width: number) {
   const dx = width / (hi - lo)
@@ -207,10 +209,13 @@ export default function FiltersChart({ grid, result, edges, target, both, table,
   const more = result.groups.some((g, i) => !opened(g, i))
   const list = useMemo(() => {
     const lines: Line[] = []
-    result.groups.forEach((g, index) => {
+    const visible = new Set<string>()
+    result.groups.forEach((g: RowGroup, index) => {
+      if (g.parentKey && !visible.has(g.parentKey)) return
       if (g.label || (!result.trace && g.name))
-        lines.push({ group: g, summary: { ...period(g.rows), tf: g.tf }, index })
+        lines.push({ group: g, summary: { ...(g.span ?? period(g.rows)), tf: g.tf }, index })
       if (!opened(g, index)) return
+      visible.add(g.key)
       g.rows.forEach((t, i) => {
         const prev = g.linked ? g.rows[i - 1] : undefined
         lines.push({ task: t, index, prev, rel: prev ? graph.get(edgeKey(prev.id, t.id)) : undefined })
@@ -383,6 +388,7 @@ export default function FiltersChart({ grid, result, edges, target, both, table,
         </div>
       </div>
       <ColumnInfo grid={grid} />
+      <ArrangementInfo grid={grid} />
       {result.notice && <div className="flx-alert">{result.notice}</div>}
       <div
         className="flx-scroll"
@@ -480,17 +486,23 @@ export default function FiltersChart({ grid, result, edges, target, both, table,
               return (
                 <div
                   key={first + i}
+                  data-depth={g?.depth}
                   style={{ top: (first + i) * rh }}
                   className={'flx-line' + (g ? ' flx-parent' : t && active(t) ? ' flx-target' : '')}
                 >
                   {t ? (
                     <ColumnRow grid={grid} size={size} task={t} act={act} />
                   ) : g && sp ? (
-                    <button className="fc-group flx-fold" onClick={act} aria-expanded={open}>
+                    <button
+                      className="fc-group flx-fold"
+                      style={g.depth != null ? { paddingLeft: 12 + Math.min(8, g.depth) * 14 } : undefined}
+                      onClick={act}
+                      aria-expanded={open}
+                    >
                       {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                       {g.label && <b>{g.label}</b>}
                       <strong title={g.name}>{g.name}</strong>
-                      <small>{g.rows.length}</small>
+                      <small>{g.size ?? g.rows.length}</small>
                       <span>
                         {pretty(sp.start)} – {pretty(sp.finish)}
                       </span>

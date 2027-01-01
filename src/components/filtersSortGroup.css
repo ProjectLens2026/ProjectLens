@@ -1,0 +1,390 @@
+/* Keep both toolbars usable when the project title or the filter name wraps. */
+.flx-app .flx-title .flx-buttons,
+.flx-app .flx-chartbar .flx-buttons {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.flx-app .flx-title .flx-btn,
+.flx-app .flx-chartbar .flx-btn:not(.flx-max) {
+  padding-inline: 11px;
+  gap: 6px;
+}
+.flx-app .flx-chartbar .flx-zoom {
+  max-width: 100%;
+}
+.flx-app .flx-chartbar .flx-zoom input[type='range'] {
+  min-width: 40px;
+  flex-shrink: 1;
+}
+.flx-app .flx-chartbar .flx-zoom .flx-fit {
+  margin-right: 0;
+}
+.flx-app .flx-chart.flx-full {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.flx-app .flx-chart.flx-full .flx-scroll {
+  min-height: 145px;
+}
+.flx-app .sg-info,
+.flx-app .sg-info button,
+.flx-app .sg-scope,
+.flx-app .sg-body label,
+.flx-app .sg-title,
+.flx-app .sg-title button,
+.flx-app .sg-extra,
+.flx-app .sg-move {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.flx-app .sg-info {
+  flex: none;
+  flex-wrap: wrap;
+  padding: 7px 17px;
+  gap: 6px 16px;
+  border-bottom: 1px solid var(--flx-hair);
+  color: #445e7b;
+  background: #f7faff;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.flx-app .sg-info button {
+  color: var(--flx-blue);
+  font-weight: 600;
+  text-align: left;
+}
+.flx-app .sg-info button:first-child {
+  border-radius: 5px;
+  padding: 5px 8px;
+  background: #e6f0fd;
+}
+.flx-app .sg-info button:last-child {
+  margin-left: auto;
+}
+.flx-app .sg-info button:hover,
+.flx-app .sg-title button:enabled:hover {
+  text-decoration: underline;
+}
+
+/* Retain the Columns dialog's header, footer, form fields and focus styles. */
+.flx-app .fc-dialog.sg-dialog {
+  width: min(824px, 96vw);
+  max-height: 94dvh;
+  overflow: hidden;
+}
+.flx-app .sg-dialog > div {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: calc(94vh - 2px);
+  max-height: calc(94dvh - 2px);
+}
+.flx-app .sg-dialog footer button:first-child {
+  margin-right: auto;
+}
+.flx-app .sg-dialog footer .flx-pri {
+  min-width: 90px;
+}
+.flx-app .sg-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 16px 20px;
+  color: var(--flx-text);
+}
+.flx-app .sg-body label {
+  margin: 0;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.flx-app .sg-body input[type='checkbox'] {
+  cursor: pointer;
+}
+.flx-app .sg-scope {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 13px;
+}
+.flx-app .sg-scope label {
+  white-space: nowrap;
+  gap: 11px;
+}
+.flx-app .sg-scope select {
+  width: 172px;
+}
+.flx-app .sg-scope span,
+.flx-app .sg-extra span {
+  font-size: 12px;
+  color: var(--flx-sub);
+}
+.flx-app .sg-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.flx-app .sg-presets button {
+  border: 1px solid var(--flx-input);
+  color: var(--flx-text);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 35px;
+  padding: 5px;
+}
+.flx-app .sg-presets button:hover {
+  background: #f1f6fe;
+}
+.flx-app .sg-presets button[aria-pressed='true'] {
+  background: #eaf3ff;
+  border-color: #81ade9;
+  color: #0c58bb;
+  font-weight: 700;
+}
+.flx-app .sg-body section {
+  padding: 0;
+  margin: 14px 0;
+  border: 1px solid #cedcec;
+  background: white;
+  border-radius: 8px;
+}
+.flx-app .sg-title {
+  padding: 8px 12px;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+  min-height: 44px;
+}
+.flx-app .sg-title h3 {
+  margin: 0 auto 0 0;
+  color: var(--flx-ink);
+  font-size: 14px;
+}
+.flx-app .sg-title button {
+  color: var(--flx-blue);
+  font-weight: 700;
+  min-height: 28px;
+  gap: 4px;
+}
+.flx-app .sg-title + p {
+  border-top: 1px solid #e2eaf4;
+  padding: 13px 12px;
+}
+.flx-app .sg-g,
+.flx-app .sg-s {
+  display: grid;
+  align-items: center;
+  column-gap: 10px;
+  padding: 9px 12px;
+  border-top: 1px solid #e2eaf4;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(195px, 0.96fr) 135px 94px;
+}
+.flx-app .sg-s {
+  grid-template-columns: 22px minmax(0, 1fr) 135px 94px;
+}
+.flx-app .sg-head {
+  background: #f2f6fc;
+  color: #48627e;
+  font-size: 12px;
+  font-weight: 600;
+  padding-block: 6px;
+}
+.flx-app .sg-item > b {
+  display: grid;
+  place-items: center;
+  background: #edf4fc;
+  color: #325982;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+}
+.flx-app .sg-extra {
+  min-width: 0;
+}
+.flx-app .sg-extra label {
+  font-size: 12px;
+  gap: 5px;
+}
+.flx-app .sg-move {
+  gap: 2px;
+  justify-self: end;
+}
+.flx-app .sg-move button {
+  display: grid;
+  place-items: center;
+  color: #3d607f;
+  border-radius: 5px;
+  height: 30px;
+  width: 30px;
+}
+.flx-app .sg-move button:enabled:hover {
+  background: #e7f0fd;
+  color: var(--flx-blue);
+}
+.flx-app .sg-move button:last-child:hover {
+  color: #b02139;
+  background: #feeef1;
+}
+.flx-app .sg-dialog .sg-help {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.flx-app .sg-help p {
+  padding: 2px 0;
+}
+.flx-app .sg-help summary {
+  color: #965115;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+/* Heading colors step down with depth. Virtual rows keep the chart's exact height. */
+.flx-app .flx-chart .flx-parent[data-depth] {
+  background: #f6f9fd;
+}
+.flx-app .flx-chart .flx-parent[data-depth='0'] {
+  background: #dceafb;
+  box-shadow:
+    inset 3px 0 #2568b9,
+    inset 0 -1px #bfd3e9;
+}
+.flx-app .flx-chart .flx-parent[data-depth='1'] {
+  background: #e8f1fc;
+  box-shadow:
+    inset 3px 0 #7da9d9,
+    inset 0 -1px #ccdeef;
+}
+.flx-app .flx-chart .flx-parent[data-depth='2'] {
+  background: #eef5fc;
+}
+.flx-app .flx-chart .flx-parent[data-depth]:hover {
+  background: #d3e7fc;
+}
+.flx-app .flx-chart .fc-group.flx-fold {
+  min-width: 0;
+  container: band / inline-size;
+  outline-offset: -2px;
+}
+.flx-app .flx-chart .fc-group.flx-fold b {
+  max-width: 26%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #13559c;
+  background: #ffffffbd;
+}
+.flx-app .flx-chart .fc-group.flx-fold small {
+  color: #305880;
+}
+@container band (max-width: 545px) {
+  .flx-app .flx-chart .fc-group.flx-fold span:first-of-type {
+    display: none;
+  }
+}
+@container band (max-width: 355px) {
+  .flx-app .flx-chart .fc-group.flx-fold span {
+    display: none;
+  }
+}
+@container filters (max-width: 915px) {
+  .flx-app .flx-title .flx-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex-basis: 100%;
+  }
+}
+@container filters (max-width: 560px) {
+  .flx-app .flx-title .flx-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .flx-app .flx-title .flx-btn,
+  .flx-app .flx-chartbar .flx-btn:not(.flx-max) {
+    padding-inline: 5px;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .flx-app .flx-chartbar .flx-buttons {
+    gap: 6px;
+  }
+  .flx-app .flx-full .flx-buttons > .flx-btn:not(.flx-max) {
+    flex: 1 1 40%;
+  }
+  .flx-app .flx-chartbar .flx-zoom {
+    flex-basis: 100%;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .flx-app .flx-chartbar .flx-zoom input[type='range'] {
+    width: 66px;
+    flex-grow: 1;
+  }
+}
+@media (max-width: 740px) {
+  .flx-app .sg-body {
+    padding: 12px;
+  }
+  .flx-app .sg-body .sg-head {
+    display: none;
+  }
+  .flx-app .sg-item {
+    padding: 10px;
+    grid-template-columns: 22px minmax(0, 1fr) 132px;
+    gap: 8px;
+  }
+  .flx-app .sg-item > select:first-of-type {
+    grid-column: 2 / -1;
+  }
+  .flx-app .sg-item .sg-extra {
+    grid-column: 2;
+  }
+  .flx-app .sg-item > select:last-of-type {
+    grid-column: 3;
+  }
+  .flx-app .sg-item .sg-move {
+    grid-row: 3;
+    grid-column: 2 / 4;
+  }
+  .flx-app .sg-s.sg-item .sg-move {
+    grid-area: 2 / 2 / 3 / 3;
+    justify-self: start;
+  }
+  .flx-app .sg-move button {
+    height: 34px;
+    width: 36px;
+  }
+  .flx-app .sg-title {
+    gap: 6px 12px;
+  }
+  .flx-app .sg-dialog footer {
+    gap: 5px;
+  }
+}
+@media (max-width: 550px) {
+  .flx-app .sg-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .flx-app .sg-item {
+    grid-template-columns: 22px minmax(0, 1fr) minmax(115px, 1fr);
+  }
+  .flx-app .sg-item .sg-extra {
+    grid-column: 2 / -1;
+  }
+  .flx-app .sg-item > select:last-of-type {
+    grid-column: 2 / -1;
+  }
+  .flx-app .sg-item .sg-move,
+  .flx-app .sg-s.sg-item .sg-move {
+    grid-area: auto / 2 / auto / -1;
+    justify-self: end;
+  }
+  .flx-app .sg-dialog footer .flx-btn {
+    min-width: 0;
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+}

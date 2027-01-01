@@ -42,9 +42,14 @@ import { period, pretty, type Data, type Output, type Task } from '../lib/filter
 import { planReport, type PlanRange, type PlanCounts } from '../lib/filterPlanned'
 import type { DashboardSource } from './ProjectTracker'
 
+import { dimensions as getDimensions } from '../lib/filterDimensions'
+import { basic, readOrder, makeFields, arrange as applyOrder, type Arrangement } from '../lib/filterSortGroup'
+import { ArrangeButton, SortGroupDialog } from './FilterSortGroup'
+
 type RefChoice = { baseline: string; previous: string }
-type Preferences = { current: Layout | null; layouts: NamedLayout[] }
-const blankPrefs = (): Preferences => ({ current: null, layouts: [] })
+type PersonalLayout = NamedLayout & { order?: Arrangement }
+type Preferences = { current: Layout | null; layouts: PersonalLayout[]; order: Arrangement }
+const blankPrefs = (): Preferences => ({ current: null, layouts: [], order: basic() })
 const autoRefs: RefChoice = { baseline: '', previous: '' }
 function readPrefs(key: string) {
   const result = blankPrefs()
@@ -52,11 +57,12 @@ function readPrefs(key: string) {
   try {
     const raw = JSON.parse(localStorage.getItem(key) || 'null')
     result.current = cleanLayout(raw?.current)
+    result.order = readOrder(raw?.order)
     if (Array.isArray(raw?.layouts))
       for (const l of raw.layouts) {
         const layout = cleanLayout(l?.layout)
         if (layout && typeof l?.name === 'string' && l.name.trim() && l.name.length <= 80)
-          result.layouts.push({ name: l.name, layout })
+          result.layouts.push({ name: l.name, layout, order: l.order ? readOrder(l.order) : undefined })
       }
   } catch {}
   return result
@@ -65,7 +71,7 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
   const storage = p.actor?.id ? 'cpmreview:columns:v1:' + JSON.stringify([p.actor.id, p.project.id]) : ''
   const [prefs, setPrefs] = useState(blankPrefs),
     [query, setQuery] = useState<ColumnQuery>(clearColumns)
-  const [popup, open] = useState<Column | 'layout' | null>(null),
+  const [popup, open] = useState<Column | 'layout' | 'arrangement' | null>(null),
     [err, issue] = useState('')
   const [refs, setRefs] = useState<RefChoice>(autoRefs)
   const choices = useMemo(() => referenceOptions(p), [p, data])
@@ -98,7 +104,9 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
   const [within, scope] = useState(false)
   const planned = layout.report === 'planned',
     variance = layout.report === 'variance',
-    allProject = planned || (variance && !within)
+    order = prefs.order,
+    whole = order.whole && !planned && !variance,
+    allProject = planned || (variance && !within) || whole
   const range = useMemo<PlanRange>(() => {
     if (rangePick) return rangePick
     const ref = values.baseline || !values.previous ? 'baseline' : 'previous'
@@ -133,16 +141,18 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
     return {
       ...span,
       trace: false,
-      title: planned ? 'Planned vs. Achieved' : 'Variance',
+      title: planned ? 'Planned vs. Achieved' : variance ? 'Variance' : 'All activities',
       method: '',
       notice: report?.warning || '',
       desc: planned
         ? 'Project activities in the selected reporting period'
-        : 'All project activities · Baseline and previous update',
+        : variance
+          ? 'All project activities · Baseline and previous update'
+          : 'Entire project',
       count: rows.length,
       groups: rows.length ? [{ key: 'project-report', label: '', name: '', rows }] : [],
     }
-  }, [data, source, display, report, allProject, planned, extra])
+  }, [data, source, display, report, allProject, planned, variance, extra])
   const shown = useMemo(
     () =>
       planned
@@ -171,32 +181,82 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
       })
     return mapped
   }, [report, display, range.ref, layout])
-  const result = useMemo(() => visibleOutput(view, cells, query), [view, cells, query])
-  function apply(next: Layout, saved = prefs.layouts, comparison = refs) {
+  const hasFloatPath = useMemo(() => data.rows.some((t) => t.floatPath != null), [data])
+  const dimensions = useMemo(
+    () =>
+      getDimensions(
+        p,
+        planned && extra.size
+          ? { ...data, rows: [...data.rows, ...Array.from(extra.values()).map((v) => v.task)] }
+          : data,
+      ),
+    [p, data, planned, extra],
+  )
+  const fields = useMemo(
+    () => makeFields(dimensions.wbs, dimensions.codes, planned, shown),
+    [dimensions, planned, shown],
+  )
+  const activeOrder = useMemo<Arrangement>(
+    () =>
+      query.sort
+        ? {
+            ...order,
+            sorts: [
+              { key: query.sort.key, order: query.sort.desc ? 'desc' : 'asc' },
+              ...order.sorts.filter((r) => r.key !== query.sort?.key),
+            ],
+          }
+        : order,
+    [order, query.sort],
+  )
+  const result = useMemo(
+    () => applyOrder(visibleOutput(view, cells, { rules: query.rules }), cells, fields, activeOrder),
+    [view, cells, query.rules, fields, activeOrder],
+  )
+  function arrange(next: Arrangement) {
+    const clean = readOrder(next)
+    if (variance) scope(!clean.whole)
+    setPrefs((prev) => ({ ...prev, order: { ...clean, whole: !planned && !variance && clean.whole } }))
+    setQuery((q) => ({ rules: q.rules }))
+  }
+  function apply(next: Layout, saved = prefs.layouts, comparison = refs, savedOrder = order) {
     const clean = cleanLayout(next)
     if (!clean) return
     if (clean.report !== layout.report) {
       setRange(null)
       scope(false)
     }
-    setPrefs({ current: clean, layouts: saved })
+    setPrefs({ current: clean, layouts: saved, order: clean.report ? { ...savedOrder, whole: false } : savedOrder })
     setQuery((q) => (clean.report !== layout.report ? clearColumns() : cleanQuery(q, clean)))
     setRefs(comparison)
   }
-  function restore(c?: { layout: Layout; query: ColumnQuery; refs?: RefChoice; range?: PlanRange; within?: boolean }) {
+  function restore(c?: {
+    layout: Layout
+    query: ColumnQuery
+    refs?: RefChoice
+    range?: PlanRange
+    within?: boolean
+    order?: Arrangement
+  }) {
     const clean = cleanLayout(c?.layout)
     if (clean) {
-      apply(clean, prefs.layouts, c?.refs || autoRefs)
+      apply(clean, prefs.layouts, c?.refs || autoRefs, readOrder(c?.order))
       setQuery(cleanQuery(c?.query, clean))
       setRange(c?.range || null)
       scope(!!c?.within)
-    } else setQuery(clearColumns())
+    } else {
+      setQuery(clearColumns())
+      setPrefs((prev) => ({ ...prev, order: basic() }))
+    }
   }
   function sort(key: string) {
-    if (!prefs.current) setPrefs({ ...prefs, current: layout })
+    const initial = order.sorts.find((v) => v.key === key)
+    if (!prefs.current || order.sorts.length)
+      setPrefs({ ...prefs, current: layout, order: { ...order, sorts: order.sorts.filter((r) => r.key !== key) } })
     setQuery((q) => ({
       ...q,
-      sort: q.sort?.key !== key ? { key, desc: false } : q.sort.desc ? undefined : { key, desc: true },
+      sort:
+        q.sort?.key !== key ? { key, desc: initial?.order === 'asc' } : q.sort.desc ? undefined : { key, desc: true },
     }))
   }
   function rule(key: string, r?: ColumnRule) {
@@ -212,6 +272,14 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
   return {
     layout,
     cols: shown,
+    hasFloatPath,
+    dimensions,
+    order,
+    activeOrder,
+    fields,
+    whole,
+    arrange,
+    totalCount: data.rows.length,
     range,
     setRange,
     within,
@@ -246,10 +314,17 @@ export function useColumnView(p: DashboardSource, data: Data, source: Output, ta
 export type Grid = ReturnType<typeof useColumnView>
 export function ColumnsButton({ grid }: { grid: Grid }) {
   return (
-    <button className="flx-btn" onClick={() => grid.open('layout')} title="Choose and arrange activity columns">
-      <Columns size={16} />
-      Columns
-    </button>
+    <>
+      <button
+        className="flx-btn"
+        onClick={() => grid.open('layout')}
+        title="Choose a layout and arrange activity columns"
+      >
+        <Columns size={16} />
+        Columns and Layouts
+      </button>
+      <ArrangeButton grid={grid} />
+    </>
   )
 }
 function Dialog({
@@ -296,6 +371,7 @@ const groups = Array.from(new Set(catalog.map((c) => c.group)))
 function LayoutPicker({ grid, close }: { grid: Grid; close: () => void }) {
   const [draft, set] = useState<Layout>(grid.layout),
     [drafts, save] = useState(grid.prefs.layouts)
+  const [storedOrder, chooseOrder] = useState<Arrangement | undefined>(undefined)
   const [ref, setRef] = useState(grid.refs),
     [q, search] = useState(''),
     [name, rename] = useState(''),
@@ -325,6 +401,7 @@ function LayoutPicker({ grid, close }: { grid: Grid; close: () => void }) {
   function choose(v: string) {
     const l = v.startsWith('u') ? drafts[+v.slice(1)] : layouts[+v.slice(1)]
     if (!l) return
+    chooseOrder(v.startsWith('u') ? drafts[+v.slice(1)].order : undefined)
     set(l.layout)
     pick(v)
     rename(v.startsWith('u') ? l.name : '')
@@ -342,13 +419,14 @@ function LayoutPicker({ grid, close }: { grid: Grid; close: () => void }) {
       }
       const replace = next.find((v) => v.name.toLowerCase() === n.toLowerCase())
       if (replace && !window.confirm('Replace your saved layout “' + replace.name + '”?')) return
-      next = [{ name: n, layout: draft }, ...next.filter((t) => t !== replace)]
+      next = [{ name: n, layout: draft, order: storedOrder || grid.activeOrder }, ...next.filter((t) => t !== replace)]
     }
-    grid.apply(draft, next, ref)
+    grid.apply(draft, next, ref, storedOrder || grid.order)
+    if (storedOrder) grid.setQuery((q) => ({ rules: q.rules }))
     close()
   }
   return (
-    <Dialog title="Columns" close={close}>
+    <Dialog title="Columns and Layouts" close={close}>
       <div className="fc-layout">
         <label>
           Layout
@@ -675,6 +753,7 @@ function HeaderFilter({ grid, c, close }: { grid: Grid; c: Column; close: () => 
 }
 export function ColumnPopup({ grid }: { grid: Grid }) {
   const close = () => grid.open(null)
+  if (grid.popup === 'arrangement') return <SortGroupDialog grid={grid} close={close} />
   return grid.popup === 'layout' ? (
     <LayoutPicker grid={grid} close={close} />
   ) : grid.popup ? (
@@ -779,7 +858,7 @@ export function PlanPanel({ grid }: { grid: Grid }) {
         <p className="flx-alert">
           No {r.ref === 'baseline' ? 'baseline' : 'previous update'} is available for this version.{' '}
           {grid.choices.length
-            ? 'Choose an available reference in Columns.'
+            ? 'Choose an available reference in Columns and Layouts.'
             : 'Load the reference in Project Tracker to compare.'}
         </p>
       ) : (
@@ -886,9 +965,7 @@ export function ColumnInfo({ grid }: { grid: Grid }) {
       {!!(rules.length || sort) && (
         <>
           <button onClick={() => grid.setQuery(clearColumns())}>Clear column filters and sort</button>
-          {grid.result.trace && (
-            <span>Paths are unchanged. Connectors are hidden where rows were reordered or removed.</span>
-          )}
+          {grid.result.trace && <span>Connectors are hidden where activities were reordered or removed.</span>}
         </>
       )}
     </div>
@@ -977,7 +1054,7 @@ export function ColumnHeader({ grid, size, fold }: { grid: Grid; size: Size; fol
   }
   const first = grid.cols[0].key
   function head(c: Column) {
-    const sort = grid.query.sort?.key === c.key ? grid.query.sort : null
+    const sort = grid.activeOrder.sorts.find((r) => r.key === c.key && r.order !== 'native')
     const filtered = grid.query.rules.some((r) => r.key === c.key)
     return (
       <span
@@ -1007,7 +1084,7 @@ export function ColumnHeader({ grid, size, fold }: { grid: Grid; size: Size; fol
           onClick={() => grid.sort(c.key)}
         >
           <span>{c.short}</span>
-          {sort && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
+          {sort && (sort.order === 'desc' ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
         </button>
         <button
           className="fc-funnel"
