@@ -13,8 +13,10 @@ import {changes,DateCell,shift,shiftClass,type ReferenceKey} from './TrackerVari
 import {type WbsTree} from '@/lib/trackerWbs'
 import TrackerWbs,{WbsTrail} from './TrackerWbs'
 import ActivityPanel from './TrackerActivityPanel'
+import TeamActions from './TeamActions'
 
 type Props={
+  actor?:import('@/lib/teamActions').ActionActor; actionsView:number; viewActions:()=>void
   tree:WbsTree; tracker:Tracker; plan:PhasePlan; canEdit:boolean; saving:boolean; commit:CommitTracker
   project:Project; version:ScheduleVersion; busy:boolean; notes:string[]; hasBaseline:boolean; hasPrevious:boolean
 }
@@ -46,7 +48,7 @@ const sorters:Record<string,(r:TrackerRow)=>string|number|null>={
 export function delta(value:number|null) {
   return value===null?'—':<span className={value<0?'pt-bad':value>0?'pt-good':''}>{value>0?'+':''}{value}</span>
 }
-export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,project,version,busy,notes,hasBaseline,hasPrevious}:Props){
+export default function TrackerBoard({actor,actionsView,viewActions,tree,tracker,plan,canEdit,saving,commit,project,version,busy,notes,hasBaseline,hasPrevious}:Props){
   const [dates,setDates]=useState(allDates)
   const headings=project.controlBasis?.trackerHeadings||[]
   const [editColumns,setColumns]=useState(false)
@@ -55,6 +57,7 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
   const [filter,setFilter]=useState(empty),[page,setPage]=useState(0),[detail,setDetail]=useState('')
   const [history,setHistory]=useState<string[]>([])
   const [showTree,setShowTree]=useState(true)
+  const [actionId,openAction]=useState('')
   const [wbsKey,setWbsKey]=useState(0)
   const [nodeId,setNodeId]=useState('')
   const [direct,setDirect]=useState(false)
@@ -151,6 +154,8 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
     ['Open milestones',fmt(inPhase.filter(flags['Open milestones']).length),'','Open milestones'],
   ]
   return <>
+    {!!actionsView&&<TeamActions key={actionsView} reveal={actionsView} project={project} rows={rows} userId={actor?.id}
+      onOpen={key=>{setHistory([]);openAction(key);setDetail(key)}}/>}
     <div data-navigation-controls><TrackerDates value={dates} dataDate={tracker.dd} onChange={next=>{setDates(next);setPage(0);if(flag==='Next 14 days')patch({flag:''})}}/></div>
     {((dates.field==='previous'&&!hasPrevious)||(dates.field==='baseline'&&!hasBaseline))&&dates.period!=='all'&&<p className="pt-warning">Choose a comparison schedule above or select another date field.</p>}
     <section className="pt-tiles"  aria-label="Project totals for selected group">
@@ -265,11 +270,12 @@ export default function TrackerBoard({tree,tracker,plan,canEdit,saving,commit,pr
       <p className="pt-notice">Select a WBS branch to see its activities and all lower levels. Choose Direct only to exclude lower levels. Tiles follow WBS, group and date filters. The 14-day shortcut includes open events from the data date through day 13. Delivery counts include procurement activities with delivery or shipment wording. Completed activities are counted equally, regardless of cost or duration.</p>
       <p className="pt-notice">Comparisons use unique activity IDs. A blank comparison means no usable match or date. New IDs are compared with the previous update when available, otherwise the baseline. An absent ID may have changed. Contract dates come from explicitly mapped project milestones. Negative float and completed predecessors are review indicators. A recorded blocker requires a project team member to mark it blocked.</p></details>
     {picked&&<ActivityPanel key={picked.t.task_id} row={picked} plan={plan} project={project} version={version} canEdit={canEdit} saving={saving}
+      actor={actor} startOnAction={actionId===detail} viewActions={()=>{openAction('');setDetail('');setHistory([]);viewActions()}}
       commit={commit} tree={tree} byId={byId} reference={reference} notes={notes}
-      onBranch={id=>{setShowTree(true);reset();selectBranch(id);setDetail('');setHistory([])}}
+      onBranch={id=>{openAction('');setShowTree(true);reset();selectBranch(id);setDetail('');setHistory([])}}
       onPick={id=>{if(id!==detail&&byId.has(id)){setHistory([...history,detail]);setDetail(id)}}}
       onBack={history.length?()=>{setDetail(history[history.length-1]);setHistory(history.slice(0,-1))}:undefined}
       onHome={history.length>1?()=>{setDetail(history[0]);setHistory([])}:undefined}
-      onClose={()=>{setDetail('');setHistory([])}}/>}
+      onClose={()=>{openAction('');setDetail('');setHistory([])}}/>}
   </>
 }

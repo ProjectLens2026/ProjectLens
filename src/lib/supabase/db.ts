@@ -783,20 +783,28 @@ export async function updateProjectContractDatesInSupabase(
   return true
 }
 
+export async function readProjectBasis(projectId:string):Promise<ProjectControlBasis|undefined>{
+  const {data,error}=await createClient().from('projects').select('control_basis').eq('id',toUuid(projectId)).single()
+  if(error||!data)throw new Error('Could not refresh project settings.')
+  return data.control_basis??undefined
+}
+
 export async function updateProjectControlBasisInSupabase(
   projectId: string,
   basis: ProjectControlBasis,
+  expectedUpdatedAt?: string,
 ): Promise<boolean> {
-  const supabase = createClient()
-  const { error } = await supabase
-    .from('projects')
+  // A stale settings tab must not replace actions saved by another reviewer.
+  // Check the basis timestamp atomically, independent of changes to other columns.
+  const update = createClient().from('projects')
     .update({ control_basis: basis, updated_at: new Date().toISOString() })
     .eq('id', toUuid(projectId))
-  if (error) {
-    console.error('[db.updateProjectControlBasis] failed:', error.message)
-    return false
-  }
-  return true
+  const guarded = expectedUpdatedAt === undefined
+    ? update.is('control_basis->>updatedAt', null)
+    : update.eq('control_basis->>updatedAt', expectedUpdatedAt)
+  const {data,error} = await guarded.select('id').maybeSingle()
+  if (error) console.error('[db.updateProjectControlBasis] failed:', error.message)
+  return !!data && !error
 }
 
 export async function updateProjectEvmInSupabase(
@@ -2235,7 +2243,8 @@ export async function saveTrackerFieldsInSupabase(
     changed = true
   }
   if (!changed) return null
-  basis.updatedAt = new Date().toISOString()
+  const previous=Date.parse(current.updatedAt||'')
+  basis.updatedAt = new Date(Math.max(Date.now(),Number.isFinite(previous)?previous+1:0)).toISOString()
   const result = await db.from('projects')
     .update({control_basis: basis, updated_at: basis.updatedAt})
     .eq('id', id).eq('updated_at', data.updated_at)

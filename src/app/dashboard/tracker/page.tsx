@@ -12,7 +12,7 @@ import './project-tracker.css'
 
 export default function TrackerPage() {
   const {ready,project,version}=useProjectWorkspace()
-  const {can}=usePermissions()
+  const {can,user}=usePermissions()
   const workflow=useControlWorkflow(project?.id)
   const baseline=project?.versions.find((v:ScheduleVersion)=>{
     try {return cloudId(v.id)===workflow.control?.baseline_version_id} catch {return false}
@@ -28,6 +28,6 @@ export default function TrackerPage() {
     </div></main>
   }
   return <ProjectTracker key={project.id+':'+version.id} project={project} version={version}
-    canEdit={can.uploadSchedule} assignedBaselineId={baseline?.id} load={loadVersionAnalysis}
+    actor={user?{id:user.id,displayName:user.displayName}:undefined} canEdit={can.uploadSchedule} assignedBaselineId={baseline?.id} load={loadVersionAnalysis}
     save={saveTrackerEdits}/>
 }

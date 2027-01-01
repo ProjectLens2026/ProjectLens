@@ -74,7 +74,7 @@ const project = {id:'example',name:'Example',versions:[
   version('impact','2026-01-17','fragnet'),{...version('archived','2026-01-16'),archivedAt:'2026-01-17'},
 ],controlBasis:{trackerPlan:plan}}
 const writes = []
-const props = {project,version:current,assignedBaselineId:'approved',canEdit:true,
+const props = {project,version:current,actor:{id:'pm-1',displayName:'Site PM'},assignedBaselineId:'approved',canEdit:true,
   save:async (...args)=>{writes.push(args); return true}}
 const dashboard = () => projectView(props)
 const config = () => find(dashboard(),n=>n.type===Board).props
@@ -153,12 +153,19 @@ async function run() {
   find(panel(),n=>n.type==='form').props.onChange()
   assert.equal(button(panel(),'Save changes').props.disabled,false)
   await find(panel(),n=>n.type==='form').props.onSubmit({preventDefault(){}})
+  assert.match(text(panel()),/Saved to Team actions/)
+  button(panel(),'View team actions').props.onClick()
   assert.equal(has(board(),Panel),false)
   assert.equal(writes.length,1)
   const [projectId, edits, expected] = writes[0]
   assert.equal(projectId,project.id)
   assert.equal(expected,project.controlBasis)
-  assert.deepEqual(edits.trackerActions['DL-1'],{
+  const action=edits.trackerActions['DL-1']
+  assert.deepEqual(action.createdBy, props.actor)
+  assert.deepEqual(action.updatedBy, props.actor)
+  assert.ok(Date.parse(action.updatedAt))
+  assert.equal(action.createdAt,action.updatedAt)
+  assert.deepEqual({state:action.state,owner:action.owner,due:action.due,note:action.note},{
     state:'Blocked',owner:'Vendor',due:'2026-01-26',note:'Confirm factory release',
   })
   assert.equal(edits.trackerPlan.overrides['DL-1'],'ROMP02')

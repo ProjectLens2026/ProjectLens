@@ -146,3 +146,59 @@ button.pd-job span:last-child{font-size:13px;color:#125ac5;font-weight:600}
 }
 @media(max-height:540px){.pd-list-head p,.pd-list footer{display:none}.pd-list-head,.pd-filter{padding:6px 10px}}
 @media print{.pd-wrap{max-width:none}.pd-section-bars{overflow:visible;max-height:none}.pd-grid{grid-template-columns:1fr}.pd-panel{break-inside:avoid}}
+
+/* Milestone dates stay separate from saved team follow-ups. */
+.ma-card{--ta-ink:#173654;--ta-blue:var(--pd-blue);--ta-line:var(--pd-line);--ta-mute:var(--pd-mute);container:milestonealerts / inline-size;margin-bottom:16px;border:1px solid var(--ta-line);border-radius:12px;background:white;overflow:hidden;box-shadow:0 2px 4px #16356308;font-size:13px}
+.ma-card>.ta-bar{padding:11px 17px;gap:10px 17px}
+.ma-card .ta-bar h2 svg{color:#b56712}
+.ma-card .ta-tabs button,.ma-card .ta-tools select{padding:6px 8px;font-size:12px}
+.ma-link,.ma-action,.ma-card .ta-footer button{display:inline-flex;align-items:center;gap:4px;font-weight:650;color:var(--pd-blue)}
+.ma-link{padding:6px}
+.ma-link:hover,.ma-action:hover,.ma-card .ta-activity:hover{text-decoration:underline}
+.ma-scroll{max-height:207px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.ma-scroll[data-expanded=true]{max-height:68dvh}
+.ma-scroll[data-expanded=true]+.ta-footer button svg{transform:rotate(180deg)}
+.pd-root .ma-card table{font-size:12.75px;color:var(--pd-ink)}
+.pd-root .ma-card :is(td,th){padding:7px 14px;vertical-align:middle}
+.pd-root .ma-card th{background:#f3f7fc;color:#48617c;font-size:12px}
+.pd-root .ma-card :is(td,th):first-child{padding-left:18px;width:31%;white-space:normal;overflow-wrap:anywhere}
+.pd-root .ma-card td:nth-child(2){white-space:normal;width:20%}
+.pd-root .ma-card td:last-child{width:11%}
+.ma-card td b,.ma-card .ta-activity{font-weight:650}
+.ma-card .ta-activity{color:#1059b3;text-align:left}
+.ma-card small{display:block;font-size:11.75px;margin-top:1px;color:#57728e}
+.ma-card small strong{display:inline-block;color:#375579;background:#eaf1fb;margin-left:6px;border-radius:4px;font-weight:650;font-size:10.75px;padding:1px 5px}
+.ma-card small strong[title]{background:#ffeaed;color:#b82a37}
+.ma-card .ma-now{background:#fff1d6;color:#97500b;display:inline-block;border-radius:5px;padding:2px 6px}
+.ma-card .ma-bad{color:#bd2937;font-weight:650}.ma-card .ma-good{color:#047664}
+.ma-action{border:1px solid #c6d9ef;background:#f6faff;font-size:12px;padding:5px 9px;border-radius:6px}
+.ma-unlinked{border-top:1px solid #f5e4bc;color:#7e440a;background:#fff9ec;padding:7px 17px;font-size:12.5px}
+.ma-unlinked p{padding:4px 0 7px}
+.ma-unlinked summary{font-weight:600}
+@container milestonealerts (max-width:1190px){
+ .ma-card>.ta-bar{gap:7px 14px}
+ .ma-card .ta-tools{margin-left:0}
+ .pd-root .ma-card :is(td,th){padding-inline:8px}
+ .ma-card .ta-tabs button{gap:5px;padding-inline:7px}
+}
+@container milestonealerts (max-width:830px){
+ .ma-scroll{max-height:345px}
+ .ma-card table,.ma-card tbody{display:block}
+ .ma-card thead{display:none}
+ .ma-card tbody tr{display:flex;align-items:start;flex-wrap:wrap;gap:9px 20px;padding:11px 15px;border-top:1px solid var(--pd-line);position:relative}
+ .pd-root .ma-card tbody td,.pd-root .ma-card tbody td:first-child,.pd-root .ma-card tbody td:nth-child(2){width:auto;border:none;white-space:normal;padding:0}
+ .pd-root .ma-card tbody td:first-child,.pd-root .ma-card tbody td:nth-child(2){flex-basis:100%;padding-right:72px}
+ .ma-card td[data-field]:before{content:attr(data-field);display:block;font-size:11px;margin-bottom:2px;color:#4f6782}
+ .pd-root .ma-card tbody td:last-child{position:absolute;right:12px;top:12px;width:auto;text-align:right;max-width:70px}
+ .ma-card .ta-tools{margin-left:0}.ma-card>.ta-bar{padding:12px}
+ .ma-card .ma-link{font-size:12px;padding:0}
+ .ma-card .ta-tabs button,.ma-card .ta-tools select{padding-inline:5px}
+ .ma-card .ta-tabs{gap:2px}
+ .ma-card .ta-footer span{flex:1 1 180px}
+}
+.pd-actions-jump{display:inline-flex;align-items:center;gap:7px;font-size:13px;min-height:36px;border:1px solid #bdcff0;border-radius:7px;padding:5px 10px;color:var(--pd-blue);background:#fff;font-weight:650}
+.pd-actions-jump b{background:#e5efff;border-radius:5px;font-size:11.75px;padding:2px 6px}
+.pd-actions-jump:hover{background:#f4f9ff;border-color:#80a6df}
+.ma-refs{padding:5px 17px;border-top:1px solid #e4ebf2;font-size:12px}
+.ma-refs>span{color:#50657e;margin-right:6px}
+@container dash (max-width:1320px){.pd-actions-jump{font-size:12px}.pd-options{gap:6px}}

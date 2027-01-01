@@ -348,3 +348,84 @@
  .pt-container .pt-head-actions .pt-button{padding:7px;font-size:12px}
 }
 @media(max-height:520px){.pt-container[data-expanded=true] .pt-table-wrap{max-height:65vh}}
+
+/* The same project action register is used on the dashboard and in Tracker. */
+.ta-card,.ta-mail{--ta-ink:#163654;--ta-blue:#125cc2;--ta-line:#d8e3ef;--ta-mute:#536d84;background:white;border:1px solid var(--ta-line);border-radius:12px;box-shadow:0 2px 5px #102c5106;color:var(--ta-ink);font-size:13px;line-height:1.4}
+.ta-card{margin:0 0 16px;min-width:0;container:actioncard / inline-size;overflow:hidden;scroll-margin-block:15px}
+.pt-container .ta-card{margin:12px 0}
+.ta-bar,.ta-bar h2,.ta-tools,.ta-tabs,.ta-tabs button,.ta-find,.ta-btn,.ta-compose,.ta-footer,.ta-saved{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ta-card>.ta-bar{padding:11px 17px;gap:10px 20px}
+.ta-bar h2{font-size:17px;font-weight:700;letter-spacing:-.45px;margin:0}
+.ta-bar h2 svg{color:var(--ta-blue)}
+.ta-bar>p,.ta-empty,.ta-mail>p,.ta-bar [role=status]{color:var(--ta-mute);font-size:12.5px}
+.ta-tabs{gap:3px}
+.ta-tabs button{color:#40607b;font-size:12.5px;font-weight:600;border-radius:6px;gap:7px;padding:6px 9px}
+.ta-tabs button[aria-pressed=true],.ta-tabs button:hover{background:#e9f2ff;color:#104fb2}
+.ta-tabs button b{font-size:11px;color:inherit;background:#e9eff6;border-radius:5px;padding:1px 5px;min-width:19px}
+.ta-tabs button[aria-pressed=true] b{background:#175fcb;color:white}
+.ta-tools{margin-left:auto;gap:6px;min-width:0}
+.ta-btn,.ta-tools select,.ta-find{background:#fff;border:1px solid #cbd9e8;border-radius:7px;min-height:33px;font-size:12.5px;line-height:1.25;padding:6px 10px;font-weight:600;color:#244561;min-width:0}
+.ta-btn{color:var(--ta-blue);gap:6px;justify-content:center}
+.ta-find{font-weight:400;min-width:145px;flex:1;padding-inline:9px;gap:6px;color:#678098}
+.ta-find input{border:0;outline:none!important;color:var(--ta-ink);min-width:0;width:145px;flex:1;background:transparent;font-size:12px}
+.ta-find:focus-within{outline:2px solid #87b4f5}
+.ta-find input::placeholder{color:#637c94}
+.ta-btn:hover{background:#eff6ff;border-color:#94b9e5}
+.ta-btn.ta-primary{color:#fff;background:linear-gradient(#1678ed,#064fc6);border-color:#1266d9}
+.ta-btn.ta-primary:hover{background:#064fc6}
+.ta-table{max-height:225px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.pt-root .ta-table table{font-size:13px;white-space:normal;table-layout:fixed}
+.pt-root .ta-table :is(th,td){padding:8px 10px;vertical-align:middle;overflow-wrap:anywhere}
+.pt-root .ta-table th{font-size:12px;background:#f3f7fc;color:#49637e;padding-block:6px}
+.ta-table :is(th,td):first-child{width:42px;padding-left:18px}
+.ta-table th:nth-child(2){width:24%}.ta-table th:nth-child(4){width:12%}
+.ta-table th:nth-child(5){width:100px}.ta-table th:nth-child(6){width:89px}.ta-table th:last-child{width:152px}
+.ta-table input[type=checkbox]{accent-color:#1358be;cursor:pointer;width:14px;height:14px;display:block}
+.ta-table .ta-activity,.ta-footer button,.ta-empty button{font-weight:650;text-align:left;color:var(--ta-blue)}
+.ta-table .ta-activity:hover,.ta-empty button:hover,.ta-footer button:hover{text-decoration:underline}
+.ta-note{white-space:pre-wrap;overflow-wrap:anywhere}
+.ta-table small,.ta-versions small{display:block;color:var(--ta-mute);font-size:11.5px;margin-top:2px}
+.ta-table tr[data-marked=true] td{background:#eff6ff}
+.ta-state{padding:3px 8px;border-radius:6px;background:#e6f0ff;color:#124eac;font-weight:650;font-size:11.5px}
+.ta-state[data-status=Blocked]{color:#a1282d;background:#ffebee}
+.ta-state[data-status=Closed]{color:#006656;background:#daf5ee}
+.ta-table .ta-red,.ta-table .ta-red small{color:#ad2936;font-weight:600}
+.ta-empty{border-top:1px solid var(--ta-line);padding:14px 18px}
+.ta-footer{font-size:11.75px;padding:6px 17px;border-top:1px solid var(--ta-line);color:var(--ta-mute);justify-content:space-between}
+.ta-mail{padding:20px 24px;width:635px;max-width:94vw;max-height:92dvh;margin:auto;overflow:auto;box-shadow:0 14px 70px #0f274540}
+.ta-mail::backdrop{background:#061b3694}
+.ta-mail .ta-bar{justify-content:space-between}
+.ta-mail>p{margin:5px 0 14px}
+.ta-mail label{display:block;font-size:12px;margin-bottom:12px;font-weight:650}
+.ta-mail :is(input,textarea){padding:10px 12px;width:100%;display:block;margin-top:5px;color:var(--ta-ink);border:1px solid #c2d3e6;border-radius:7px;font-family:inherit;font-size:13px;font-weight:400;line-height:1.55}
+.ta-mail textarea{max-height:40dvh}
+.ta-compose{margin-top:14px;padding-top:14px;border-top:1px solid var(--ta-line)}
+.ta-compose>span{margin-right:auto;font-weight:650}
+.ta-mail p.ta-alert,.ta-alert{padding:10px 14px;border-radius:6px;color:#74420d;background:#fff6df}
+.ta-saved{padding:10px 12px;margin-top:10px;background:#e7f8f2;color:#00604d;border-radius:6px;font-weight:600;justify-content:space-between;font-size:13px}
+.ta-versions>div{padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+@container actioncard (max-width:1120px){
+ .ta-card>.ta-bar{gap:8px 15px}.ta-tools{flex:1 1 100%}
+ .ta-table th:nth-child(2){width:23%}.ta-table th:nth-child(4){width:11%}
+ .pt-root .ta-table :is(th,td){padding-inline:7px}.ta-table :is(th,td):first-child{width:32px}
+}
+@container actioncard (max-width:790px){
+ .ta-table{max-height:355px}
+ .ta-table thead,.ta-table tbody,.ta-table table{display:block}
+ .ta-table thead tr{display:flex;gap:6px;align-items:center;padding:7px 14px;border-block:1px solid var(--ta-line);background:#f2f6fc}
+ .ta-table thead th:not(:first-child){display:none}
+ .pt-root .ta-table thead th:first-child{display:flex;align-items:center;gap:8px;width:auto;background:none;border:none;padding:0}
+ .ta-table thead th:first-child:after{content:'Select all'}
+ .ta-table tbody tr{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:10px 14px 10px 36px;border-bottom:1px solid var(--ta-line);gap:7px}
+ .pt-root .ta-table td{padding:0;border:none}
+ .ta-table td:first-child{position:absolute;top:12px;left:13px;width:auto}
+ .ta-table td:nth-child(2),.ta-table td:nth-child(3){grid-column:1/-1}
+ .ta-table td[data-field]:before{content:attr(data-field);display:block;color:var(--ta-mute);font-weight:500;font-size:11px;margin-bottom:3px}
+ .ta-table tr[data-marked=true]{background:#eff6ff}
+ .ta-bar h2{font-size:16px}.ta-tabs button{padding:5px 6px;font-size:12px}
+ .ta-footer{font-size:11px;gap:2px 8px}
+}
+@container actioncard (max-width:510px){
+ .ta-find{flex-basis:100%}.ta-tools select,.ta-tools .ta-btn{flex:auto;font-size:12px;padding-inline:6px}
+ .ta-card>.ta-bar{padding:12px}
+}

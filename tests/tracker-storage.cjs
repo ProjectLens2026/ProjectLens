@@ -12,6 +12,14 @@ const db={
       select(fields){cols=fields;return this},
       eq(k,v){filters[k]=v;return this},
       update(data){patch=data;return this},
+      is(k,v){filters[k]=v;return this},
+      async maybeSingle(){
+        assert.equal(filters.id,id)
+        assert.equal(cols,'id')
+        if(filters['control_basis->>updatedAt']!==(row.control_basis?.updatedAt??null))return {data:null}
+        row=structuredClone(patch)
+        return {data:{id}}
+      },
       async single(){
         assert.equal(filters.id,id)
         if(deny)return {data:null,error:{message:'Not available'}}
@@ -61,5 +69,15 @@ new Function('exports','require',result.outputText)(api,request=>{
   const fresh=await save(id,{trackerHeadings:['Handover']},undefined)
   assert.deepEqual(fresh.trackerHeadings,['Handover'])
   assert.equal(updates,2)
+  const action={owner:'Site',due:'2027-02-01',note:'Check delivery',state:'Open',updatedBy:{id:'u',displayName:'Reviewer'}}
+  const savedAction=await save(id,{trackerActions:{AB:action}},fresh)
+  assert.ok(savedAction)
+  assert.equal(await api.updateProjectControlBasisInSupabase(id,{facilityType:'Other'},fresh.updatedAt),false)
+  assert.deepEqual(row.control_basis.trackerActions.AB,action)
+  assert.equal(await api.updateProjectControlBasisInSupabase(id,{...savedAction,facilityType:'Other'},savedAction.updatedAt),true)
+  assert.deepEqual(row.control_basis.trackerActions.AB,action)
+  assert.equal(await api.updateProjectControlBasisInSupabase(id,{},undefined),false)
+  row={control_basis:null}
+  assert.equal(await api.updateProjectControlBasisInSupabase(id,{updatedAt:'x'},undefined),true)
   console.log('PASS tracker project field merge, stale writes, concurrent updates, unavailable access and first save')
 })().catch(err=>{console.error(err);process.exitCode=1})

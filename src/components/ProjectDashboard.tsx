@@ -11,6 +11,9 @@ import {displayDate as date,type TrackerRow} from '@/lib/projectTracker'
 import {ageLabel,byFloat,changeLabel,dashboardSections,dayOffset,eventIn,fmt,localDay,movement,rollup,type CompareKey,type DashboardList as Selection} from '@/lib/projectDashboard'
 import TrackerActivityPanel from './TrackerActivityPanel'
 import DashboardList from './DashboardList'
+import TeamActions from './TeamActions'
+import {userSaveToday} from '@/lib/teamActions'
+import DashboardMilestoneAlerts from './DashboardMilestoneAlerts'
 import {ScheduleCurve,LookaheadBars} from './DashboardCharts'
 import SubmissionHistory from './SubmissionHistory'
 
@@ -27,7 +30,11 @@ export default function ProjectDashboard(p:DashboardSource){
   const [phase,phaseTo]=useState(''),[section,sectionTo]=useState('')
   const [list,setList]=useState<Selection|null>(null),[path,trace]=useState<string[]>([])
   const [panelKey,bump]=useState(0),[history,showHistory]=useState(false)
+  const savedActions=Object.values(project.controlBasis?.trackerActions||{})
+  const myCount=savedActions.filter(a=>a?.note&&userSaveToday(a,today,p.actor?.id)).length
   const [reference,setRef]=useState<CompareKey>()
+  const [actionId,openAction]=useState(''),[actionsView,reveal]=useState(0)
+  function goToAction(key:string){openAction(key);trace([key])}
   const [milestoneGroup,setGroup]=useState('')
   useEffect(()=>{
     const tick=()=>setToday(localDay())
@@ -113,6 +120,9 @@ export default function ProjectDashboard(p:DashboardSource){
       <div><h1>Project dashboard</h1><div className="pd-heading"><span>{caption}</span>
         <span className={today!==dd?'pd-age':''}><Clock3 size={14}/>{ageLabel(dd,today)}</span></div></div>
       <div className="pd-options">
+        <button className="pd-actions-jump" onClick={()=>reveal(n=>n+1)}>
+          <ListChecks size={16}/>Team actions <b>{myCount?fmt(myCount)+' mine today':fmt(savedActions.length)}</b>
+        </button>
         <label><Layers size={15}/><select aria-label="Filter dashboard by group" value={phase} onChange={e=>{phaseTo(e.target.value);setGroup('')}}>
           <option value="">All groups</option>{groups.map(g=><option key={g}>{g}</option>)}</select></label>
         <select aria-label="Filter dashboard by section" value={section} onChange={e=>sectionTo(e.target.value)}>
@@ -135,9 +145,12 @@ export default function ProjectDashboard(p:DashboardSource){
     {!!summary.unresolved.length&&<button className="pd-link" onClick={()=>select('Unresolved predecessors',summary.unresolved,'A predecessor is outside the available activity records.')}>
       {fmt(summary.unresolved.length)} open items with unresolved predecessors {arrow}</button>}
     {overview}
+    <DashboardMilestoneAlerts scoped={scoped} rows={rows} today={today} project={project} base={base} prior={prior}
+      critical={rule.check} rule={rule.label} open={show} follow={goToAction} canEdit={p.canEdit}/>
+    <TeamActions key={actionsView} project={project} rows={rows} userId={p.actor?.id} reveal={actionsView} onOpen={goToAction}/>
     <div className="pd-grid">
       <section className="pd-panel">
-        <div className="pd-title"><h2>{period==='today'?'Today’s follow-ups':'Follow-ups'} <span className="pd-count">{fmt(focus.length)}</span></h2>
+        <div className="pd-title"><h2>{period==='today'?'Today’s critical starts and finishes':'Critical starts and finishes'} <span className="pd-count">{fmt(focus.length)}</span></h2>
           <button onClick={()=>select('Critical follow-ups',focus,caption)}>View all in tracker {arrow}</button></div>
         <p>Critical activities scheduled to start or finish {period==='week'?'in this period':when}</p>
         <div className="pd-sheet">
@@ -206,11 +219,14 @@ export default function ProjectDashboard(p:DashboardSource){
     </div>
     {list&&<DashboardList key={panelKey} selection={list} reference={ref} hasReference={ready} onClose={()=>setList(null)} onPick={key=>trace([key])}/>}
     {current&&<TrackerActivityPanel key={id(current)} row={current} tree={tree} byId={byId} plan={plan} project={project} version={version}
+      actor={p.actor} startOnAction={actionId===id(current)}
+      viewActions={()=>{openAction('');trace([]);setList(null);reveal(n=>n+1)}}
       canEdit={p.canEdit} saving={p.saving} commit={p.commit} reference={ref} notes={note}
       onPick={key=>{if(key!==id(current)&&byId.has(key))trace(old=>[...old,key])}}
       onBack={path.length>1?()=>trace(path.slice(0,-1)):undefined}
       onHome={path.length>2?()=>trace([path[0]]):undefined}
-      onClose={()=>trace([])} onBranch={key=>{
+      onClose={()=>{openAction('');trace([])}} onBranch={key=>{
+        openAction('')
         const branch=tree.nodes.get(key)
         trace([])
         select(branch?.name||'All sections',branch?rows.filter(r=>tree.nodes.get(tree.byTask.get(id(r))||'')?.trail.includes(key)):rows,'All activities in this WBS branch')

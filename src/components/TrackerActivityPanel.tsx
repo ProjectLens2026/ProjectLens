@@ -10,9 +10,11 @@ import {WbsTrail} from './TrackerWbs'
 import type { WbsTree } from '@/lib/trackerWbs'
 import {shift,shiftClass,type ReferenceKey} from './TrackerVariance'
 import type { CommitTracker } from './ProjectTracker'
+import {actionStamp,recordAction,type ActionActor} from '@/lib/teamActions'
 
 type Props={row:TrackerRow;plan:PhasePlan;project:Project;version:ScheduleVersion;canEdit:boolean;saving:boolean;
   tree:WbsTree;byId:Map<string,TrackerRow>;reference:ReferenceKey;notes:string[]
+  actor?:ActionActor; startOnAction?:boolean; viewActions?:()=>void
   onBranch:(id:string)=>void;onBack?:()=>void;onHome?:()=>void
   commit:CommitTracker;onPick:(id:string)=>void;onClose:()=>void}
 const blank:TrackerAction={owner:'',state:'Open',due:'',note:''}
@@ -31,8 +33,8 @@ function Connections({links,label,pick}:{links:TrackerLink[];label:string;pick:(
   </section>
 }
 export default function ActivityPanel({row:r,plan,project,canEdit,saving,commit,onPick,onClose,
-  tree,byId,reference,notes,onBranch,onBack,onHome}:Props){
-  const [tab,setTab]=useState('Trace paths')
+  tree,byId,reference,notes,onBranch,onBack,onHome,actor,version,startOnAction,viewActions}:Props){
+  const [tab,setTab]=useState(startOnAction&&(r.action||(canEdit&&r.unique))?'Team action':'Trace paths')
   const [copied,setCopied]=useState('')
   const branch=tree.nodes.get(tree.byTask.get(r.t.task_id)||'')
   const c=r[reference],basis=reference==='bl'?'Baseline':'Previous update'
@@ -57,21 +59,34 @@ export default function ActivityPanel({row:r,plan,project,canEdit,saving,commit,
   const [action,setAction]=useState<TrackerAction>(r.action||blank)
   const [phase,setPhase]=useState(r.groupOverride||''),[area,setArea]=useState(r.categoryOverride||'')
   const [failed,setFailed]=useState(false)
+  const [confirmed,confirmSave]=useState(false)
+  const original=useRef(r.action)
   const [dirty,setDirty]=useState(false)
   const editable=canEdit&&r.unique
   const leave=(go:()=>void)=>{if(!saving&&(!dirty||window.confirm('Discard unsaved activity changes?')))go()}
   async function submit(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault()
-    if(!editable||saving)return
+    if(!editable||saving||!dirty)return
+    const before=original.current
+    if(before?.updatedAt!==r.action?.updatedAt||before?.note!==r.action?.note||
+       before?.state!==r.action?.state||before?.owner!==r.action?.owner||before?.due!==r.action?.due){setFailed(true);return}
+    setFailed(false)
     const overrides=Object.fromEntries(Object.entries(plan.overrides||{}).filter(([id])=>normalizeCode(id)!==r.code))
     const categories=Object.fromEntries(Object.entries(project.controlBasis?.trackerCategories||{}).filter(([id])=>normalizeCode(id)!==r.code))
-    const actions={...project.controlBasis?.trackerActions}
     if(phase)overrides[r.code]=phase
     if(area)categories[r.code]=area
-    if(action.note.trim())actions[r.code]={...action,note:action.note.trim(),owner:action.owner.trim()}
-    const ok=await commit({trackerPlan:{...plan,overrides},trackerCategories:categories,trackerActions:actions})
-    if(ok)onClose()
-    else setFailed(true)
+    const next=recordAction(r.action,action,actor,r.t.task_name,phase||r.phase,version.versionLabel||version.fileName)
+    const changed=next!==r.action
+    const editedGroup=phase!==(r.groupOverride||'')||area!==(r.categoryOverride||'')
+    if(!changed&&!editedGroup){setDirty(false);return}
+    const ok=await commit({
+      ...(editedGroup?{trackerPlan:{...plan,overrides},trackerCategories:categories}:{}),
+      ...(changed&&next?{trackerActions:{...project.controlBasis?.trackerActions,[r.code]:next}}:{})
+    })
+    if(!ok){setFailed(true);return}
+    if(!changed||!next||!viewActions){onClose();return}
+    original.current=next
+    setAction(next);setDirty(false);confirmSave(true)
   }
   const update=(change:Partial<TrackerAction>)=>setAction(a=>({...a,...change}))
   return <dialog ref={ref} className="pt-dialog" onCancel={e=>{e.preventDefault();leave(onClose)}} aria-label="Activity details">
@@ -133,8 +148,8 @@ export default function ActivityPanel({row:r,plan,project,canEdit,saving,commit,
       <p>Category source · {r.categoryOverride?'Project assignment':r.auto.basis}. {r.assumedHours?'Calendar hours unavailable. Used 8 hours per workday.':r.dayHours+' hours per workday.'}</p>
       </div>
       <div hidden={tab!=='Team action'}>
-      {(editable||r.action)&&<form data-navigation-controls onSubmit={submit} onChange={()=>setDirty(true)}>
-        <h3>Team action</h3><p>One shared follow-up per activity ID across project versions. Schedule dates stay unchanged.</p>
+      {(editable||r.action)&&<form data-navigation-controls onSubmit={submit} onChange={()=>{setDirty(true);confirmSave(false)}}>
+        <h3>Team action</h3><p>This action stays with the activity across schedule versions. Find it under Team actions on your dashboard.</p>
         <fieldset disabled={!editable||saving}>
           <label>Next action or blocker
             <textarea rows={2} value={action.note} required={!!r.action||!!action.due||!!action.owner||action.state!=='Open'}
@@ -151,6 +166,12 @@ export default function ActivityPanel({row:r,plan,project,canEdit,saving,commit,
           {editable&&<button className="pt-button pt-solid" disabled={!dirty||saving||(!action.note.trim()&&!!(action.note||r.action||action.owner||action.due||action.state!=='Open'))}>
             {saving?'Saving…':'Save changes'}</button>}
         </fieldset>
+        {confirmed&&<div className="ta-saved" role="status">Saved to Team actions.
+          <button type="button" className="pt-link" onClick={viewActions}>View team actions →</button></div>}
+        {r.action?.updatedAt&&<p>Last saved by {r.action.updatedBy?.displayName||'Unknown'} · {actionStamp(r.action.updatedAt)}</p>}
+        {!!r.action?.history?.length&&<details className="ta-versions"><summary>Earlier entries ({r.action.history.length})</summary>
+          {r.action.history.map((v,i)=><div key={i}><small>{v.updatedBy?.displayName||'Unknown'} · {actionStamp(v.updatedAt)} · {v.state} · {v.owner||'Unassigned'} · Due {date(v.due)}</small>
+            <div className="ta-note">{v.note}</div></div>)}</details>}
         {failed&&<p role="alert" className="pt-warning">Save could not be confirmed. Keep your notes and reload the project before retrying.</p>}
       </form>}
       {!r.unique&&<p className="pt-warning">A unique activity ID is required before saving changes.</p>}

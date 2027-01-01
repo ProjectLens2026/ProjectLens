@@ -1457,6 +1457,7 @@ export function updateProjectControlBasis(
   const idx = _projects.findIndex(p => p.id === projectId)
   if (idx === -1) return null
 
+  const previousBasis = _projects[idx].controlBasis
   const mergedBasis: ProjectControlBasis = {
     ..._projects[idx].controlBasis,
     ...basis,
@@ -1478,7 +1479,20 @@ export function updateProjectControlBasis(
   idbPutProject(updated).catch(err => {
     console.error('[ControlLens] updateProjectControlBasis: IndexedDB persist failed:', err)
   })
-  updateProjectControlBasisInSupabase(projectId, mergedBasis).catch(err => {
+  updateProjectControlBasisInSupabase(projectId, mergedBasis, previousBasis?.updatedAt).then(async ok => {
+    if (ok || _projects.find(p => p.id === projectId)?.controlBasis !== mergedBasis) return
+    // Only reconcile this settings write, never replace an activity or version
+    // opened while the request was in flight.
+    const {readProjectBasis} = await import('./supabase/db')
+    const fresh = await readProjectBasis(projectId)
+    const current = _projects.find(p => p.id === projectId)
+    if (!current || current.controlBasis !== mergedBasis) return
+    const restored = {...current, controlBasis: fresh}
+    _projects = _projects.map(p => p.id === projectId ? restored : p)
+    notifyListeners()
+    await idbPutProject(restored)
+    console.warn('[ControlLens] Project settings changed elsewhere. Reloaded saved settings.')
+  }).catch(err => {
     console.error('[ControlLens] updateProjectControlBasis: Supabase failed:', err)
   })
   return updated

@@ -155,7 +155,7 @@ function compareActivity(reference:Reference, code:string, unique:boolean, t:Tra
     status:activityStatus(task),
   }
 }
-export type TrackerAction = { owner:string; due:string; state:'Open'|'Blocked'|'Closed'; note:string }
+export type TrackerAction = import('./teamActions').ActionRecord
 export type TrackerOptions = {
   actions?:Record<string,TrackerAction>
   analysis:XERAnalysis; tasks:TraceTask[]; plan:PhasePlan; network:ReturnType<typeof trackerNetwork>

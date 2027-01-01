@@ -10,6 +10,7 @@ import type { XERAnalysis } from '@/lib/xerParser'
 import TrackerPhaseSetup from './TrackerPhaseSetup'
 import { wbsTree } from '@/lib/trackerWbs'
 import TrackerBoard from './TrackerBoard'
+import TeamActions from './TeamActions'
 
 export type TrackerEdits=Pick<ProjectControlBasis,'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'>
 export type CommitTracker=(edits:TrackerEdits)=>Promise<boolean>
@@ -17,6 +18,7 @@ export type TrackerProps={
   project:Project; version:ScheduleVersion; assignedBaselineId?:string; canEdit:boolean
   load:(id:string,options:{retainWith:string[]})=>Promise<ScheduleVersion|null>
   save:(projectId:string,edits:TrackerEdits,expected?:ProjectControlBasis)=>Promise<boolean>
+  actor?:import('@/lib/teamActions').ActionActor
   dashboard?:React.ComponentType<DashboardSource>
 }
 export type DashboardSource=Omit<TrackerProps,'dashboard'|'save'> & {
@@ -42,7 +44,7 @@ function detailed(a?:XERAnalysis) {
   return !!(a?.traceTasks&&Object.keys(a.traceTasks).length || a?.allTasksForPaths?.length ||
     a?.inProgressActivities?.length || a?.finishedActivities?.length || a?.notStartedActivities?.length)
 }
-export default function ProjectTracker({project,version,canEdit,assignedBaselineId,load,save,dashboard:Dashboard}:TrackerProps) {
+export default function ProjectTracker({project,version,actor,canEdit,assignedBaselineId,load,save,dashboard:Dashboard}:TrackerProps) {
   const opts=references(project,version,assignedBaselineId)
   const [baseId,setBase]=useState<string>(), [priorId,setPrior]=useState<string>()
   const base=baseId===undefined?opts.baseline:opts.bases.find(v=>v.id===baseId)
@@ -54,6 +56,7 @@ export default function ProjectTracker({project,version,canEdit,assignedBaseline
   const [loading,setLoading]=useState('')
   const [edit,setEdit]=useState(false), [saving,setSaving]=useState(false), [error,setError]=useState('')
   const [expanded,setExpanded]=useState(false)
+  const [actionsView,setActionsView]=useState(0)
   const busy=useRef(false)
   // Loading publishes store revisions. A change in the selected IDs is the only
   // reason to start a new batch. Keep the three detailed records together.
@@ -113,7 +116,9 @@ export default function ProjectTracker({project,version,canEdit,assignedBaseline
     {failed.length>0&&<div className="pt-warning" role="alert">Could not read {failed.map(v=>title(v)).join(', ')}. <button onClick={()=>setRetry(n=>n+1)}>Retry</button></div>}
     {error&&<div className="pt-warning" role="alert">{error}</div>}
     {pending&&<p role="status" className="pt-notice">Loading schedule details…</p>}
-    {tracker&&tree&&current&&tasks.length>0?<Dashboard project={project} version={version}
+    {!pending&&!tasks.length&&!!Object.keys(basis?.trackerActions||{}).length&&
+      <TeamActions project={project} rows={[]} userId={actor?.id} onOpen={()=>{}}/>}
+    {tracker&&tree&&current&&tasks.length>0?<Dashboard actor={actor} project={project} version={version}
       tracker={tracker} tree={tree} analysis={current} choices={opts} base={base} prior={prior}
       assignedBaselineId={assignedBaselineId} setBase={setBase} setPrior={setPrior}
       plan={plan} saving={saving} canEdit={canEdit} commit={commit} load={load}
@@ -126,6 +131,8 @@ export default function ProjectTracker({project,version,canEdit,assignedBaseline
           <p>{project.projectId||project.name} · {version.versionLabel||version.fileName} · {tracker?.dd?'As of '+displayDate(tracker.dd):'Data date unavailable'}</p>
         </div>
         <div className="pt-head-actions" data-navigation-controls>
+        {tracker&&tasks.length>0&&!edit&&<button className="pt-button" aria-expanded={!!actionsView}
+          onClick={()=>{setExpanded(false);setActionsView(n=>n?0:1)}}>Team actions · {Object.keys(basis?.trackerActions||{}).length}</button>}
         {tracker&&tasks.length>0&&!edit&&<button className="pt-button" aria-pressed={expanded}
           onClick={()=>setExpanded(value=>!value)}>{expanded?'Show summary':'Expand table'}</button>}
         {tracker&&tasks.length>0&&!edit&&<button className="pt-button pt-solid" onClick={()=>{
@@ -151,7 +158,8 @@ export default function ProjectTracker({project,version,canEdit,assignedBaseline
         {base && scheduleDataDate(base)>tracker.dd && <p className="pt-warning">The selected baseline has a later data date. Review your comparison.</p>}
         {(!saved||validatePhases(saved))&&<div className="pt-suggested">Suggested grouping · {plan.label} · {plan.names.length} {plan.names.length===1?'group':'groups'}{canEdit?' · Review or customize anytime.':''}</div>}
         {!current?.traceRelationships?.length&&<p className="pt-warning">No direct relationships available in this version. Check the source export.</p>}
-        <TrackerBoard key={version.id} tree={tree!} tracker={tracker} plan={plan} canEdit={canEdit} saving={saving} commit={commit}
+        <TrackerBoard key={version.id} actor={actor} actionsView={actionsView}
+          viewActions={()=>{setExpanded(false);setActionsView(n=>n+1)}} tree={tree!} tracker={tracker} plan={plan} canEdit={canEdit} saving={saving} commit={commit}
           project={project} version={version} hasBaseline={!!bl} hasPrevious={!!ls} busy={!!missing.length}
           notes={[project.name,'Selected schedule · '+title(version),'Baseline · '+title(base),'Previous · '+title(prior)]}/>
       </>:!pending&&<div className="pt-blank">No activities could be read. Open Versions &amp; uploads and check the detailed schedule file.</div>}
