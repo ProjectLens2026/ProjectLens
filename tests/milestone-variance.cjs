@@ -1,0 +1,121 @@
+// node tests/milestone-variance.cjs. Synthetic schedules only.
+const fs = require('node:fs'), ts = require('typescript'), assert = require('node:assert/strict')
+require.extensions['.ts'] = (mod, p) => mod._compile(ts.transpileModule(fs.readFileSync(p, 'utf8'), {
+  compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}
+}).outputText, p)
+const {
+  register, varianceRows, validColumns, variance, summaryText, activeSchedules, defaultBase, date, num
+} = require('../src/lib/milestoneVariance')
+
+const task = (id, code, name, kind, attrs={}) => ({
+  task_id: id, task_code: code, task_name: name, task_type: kind,
+  wbs_path: ['Harbour improvements', 'Pier11'], clndr_id: 'work',
+  early_start_date: '2028-02-05', early_end_date: '2028-04-05',
+  total_float_hr_cnt: '-15', status_code: 'TK_NotStart', ...attrs
+})
+const analysis = (...tasks) => ({
+  dataDate: '2028-02-08', calendars: {work:{day_hr_cnt:'10'}},
+  traceTasks: Object.fromEntries(tasks.map(t=>[t.task_id,t]))
+})
+const current = analysis(
+  task('201','P-1','Open to crews - Pier11','TT_Mile', {
+    act_start_date:'2028-03-01 06:45',restart_date:'2028-02-20',status_code:'TK_Complete'
+  }),
+  task('202','P-2','Open to crews - Pier12','TT_StartMile', {
+    wbs_path:['Harbour improvements','Pier12'],restart_date:'2028-03-02 07:00'
+  }),
+  task('203','P-3','Waterproofing accepted - Pier11','TT_FinMile', {reend_date:'2028-03-04'}),
+  task('204','P-4','Waterproofing accepted - Pier11','TT_Task',{target_drtn_hr_cnt:'0'}),
+  task('205','P-5','Inspection','TT_FinMile', {act_end_date:'2028-04-04',status_code:'TK_Complete'}),
+  task('206','P-6','Site returned','TT_FinMile', {early_end_date:''})
+)
+const baseline = analysis(
+  task('101','P-1','Previous name','TT_StartMile', {early_start_date:'2028-02-28'}),
+  task('102','P-2','Open to crews - Pier12','TT_Mile',{early_start_date:'2028-03-03'}),
+  task('103','P-3','Waterproofing accepted - Pier11','TT_FinMile',{early_end_date:'2028-03-03'}),
+  task('105','P-5','Inspection','TT_FinMile',{early_end_date:'2028-04-04'})
+)
+const rows = varianceRows(current, baseline)
+const reg = register(rows)
+const event = (reg,code) => reg.all.find(m=>m.id===code)
+assert.equal(reg.all.length,5,'Only native P6 milestone activity types are detected')
+assert.deepEqual(reg.groups.get('Open to crews').map(m=>m.phase).sort(),['Pier11','Pier12'])
+const a=event(reg,'P-1'), b=event(reg,'P-2'), c=event(reg,'P-3')
+assert.equal(a.kind,'Start')
+assert.equal(a.current,'2028-03-01')
+assert.equal(a.baseline,'2028-02-28','Start types are equivalent and matched by activity code')
+assert.equal(variance(a),-2,'Leap day is included')
+assert.equal(summaryText(a),'2 days late')
+assert.equal(a.tf,-1.5,'Working-day float stays separate from calendar-day variance')
+assert.equal(b.current,'2028-03-02')
+assert.equal(variance(b),1)
+assert.equal(summaryText(b),'1 day early')
+assert.equal(c.kind,'Finish')
+assert.equal(c.current,'2028-03-04')
+assert.equal(variance(c),-1)
+assert.equal(summaryText(event(reg,'P-5')),'On time')
+assert.ok(event(reg,'P-6').issue)
+assert.equal(variance(event(reg,'P-6')),null)
+assert.equal(variance(event(register(varianceRows(current)),'P-1')),null)
+const newOnly=analysis(task('777','U-78','Inspection','TT_FinMile'))
+const newEvent=register(varianceRows(newOnly,baseline)).all[0]
+assert.equal(newEvent.row.bl.match,'New ID','Same name with a new ID cannot match')
+assert.equal(variance(newEvent),null)
+assert.deepEqual(validColumns(undefined,register([])),[])
+assert.deepEqual(validColumns(['Missing'],reg),reg.suggested)
+assert.deepEqual(validColumns(['Missing',c.type,c.type,b.type],reg),[c.type,b.type])
+assert.deepEqual(validColumns(reg.families.slice().reverse(),reg),reg.families.slice().reverse().slice(0,3))
+
+const saved = {groups:{'P-1':{phase:'Custom section',type:'Ready for occupancy'}}}
+const customized = register(rows,saved)
+assert.equal(event(customized,'P-1').phase,'Custom section')
+assert.equal(event(customized,'P-1').type,'Ready for occupancy')
+assert.equal(event(customized,'P-1').name,'Open to crews - Pier11')
+assert.equal(event(register(rows),'P-1').phase,'Pier11','Project choices do not leak to other views')
+const planned=varianceRows(current,undefined,{trackerPlan:{
+  label:'District',names:['West bank','East bank'],overrides:{'P-1':'West bank'}
+}})
+assert.equal(event(register(planned),'P-1').phase,'West bank')
+assert.equal(num(null),'—')
+assert.equal(num(-7),'−7')
+assert.equal(num(4),'+4')
+assert.equal(date('2028-02-29',true),'29 Feb 2028')
+
+const conflict = analysis(
+  task('301','T-1','Readiness','TT_FinMile'),
+  task('302','T-1','Readiness','TT_FinMile'),
+  task('303','T-2','Readiness','TT_FinMile'),
+  task('304','T-3','Readiness','TT_FinMile'),
+  task('305','T-4','Readiness','TT_Mile'),
+  task('306','','Readiness','TT_FinMile')
+)
+const before = analysis(
+  task('401','T-2','Readiness','TT_Mile'),
+  task('402','T-3','Readiness','TT_FinMile'),
+  task('403','T-3','Readiness','TT_FinMile'),
+  task('404','T-4','Readiness','TT_Task')
+)
+const conflicts = register(varianceRows(conflict,before))
+assert.equal(conflicts.all.length,6,'All ambiguous IDs remain inspectable')
+assert.equal(new Set(conflicts.all.map(m=>m.key)).size,6)
+assert.equal(new Set(conflicts.all.map(m=>JSON.stringify([m.phase,m.type]))).size,6)
+for (const m of conflicts.all) {
+  assert.ok(m.issue)
+  assert.equal(variance(m),null)
+}
+
+const version=(id,scheduleType,dataDate,extra={})=>({id,scheduleType,dataDate,...extra})
+const older=version('base','baseline','2028-01-01'), newer=version('second','rebaseline','2028-02-01')
+const active=version('current','update','2028-03-01')
+const versions=activeSchedules({versions:[
+  older, version('old','baseline','2028-02-12',{archivedAt:'y'}),
+  version('cut','update','2028-03-03',{deletedAt:'y'}), active,
+  version('study','fragnet','2028-03-02'), newer
+]})
+assert.deepEqual(versions,[active,newer,older])
+assert.equal(defaultBase(versions,active),newer)
+assert.equal(defaultBase(versions,active,older.id),older)
+assert.equal(defaultBase(versions,active,'old'),newer)
+assert.equal(defaultBase(versions,newer,newer.id),older)
+assert.equal(defaultBase(versions,older),undefined)
+console.log('PASS milestone detection, configurable groups, event dates, missing and ambiguous IDs, comparisons and reference selection')

@@ -101,6 +101,6 @@ export default function WorkspaceHeader({user}:{user:{name:string;company:string
        {[['Project Pulse','/dashboard'],['Detailed analysis','/dashboard/lens'],['Period progress','/dashboard/controls/progress'],['Control tools','/dashboard/controls'],['Reports','/dashboard/reports'],['Project setup','/dashboard/project-setup']].map(([label,href])=><Link href={href} key={href} className="text-blue-700">{label}</Link>)}
      </nav>}
    </>}
-   {tab&&!dashboard&&path!=='/dashboard/tracker'&&<ProjectControlBanner compact />}
+   {tab&&!dashboard&&path!=='/dashboard/tracker'&&path!=='/dashboard/milestone-variance'&&<ProjectControlBanner compact />}
  </header>
 }

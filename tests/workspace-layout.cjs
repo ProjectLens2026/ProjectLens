@@ -72,7 +72,7 @@ resize.start({button:0,preventDefault(){},clientX:520,pointerId:4});h.unmount();
 // Workspace tabs share one routing contract, including nested review pages.
 const browser=load('src/lib/versionBrowser.ts',{'./sourceScheduleDate':{versionDataDate:v=>v.dataDate}})
 const workspace=load('src/lib/projectWorkspace.ts',{'./versionBrowser':browser})
-assert.equal(workspace.PROJECT_TABS.map(t=>t.label).join('|'),'Dashboard|Project Tracker|QC & decisions|Project Controls|Compare & revisions')
+assert.equal(workspace.PROJECT_TABS.map(t=>t.label).join('|'),'Dashboard|Project Tracker|Milestone Variance|QC & decisions|Project Controls|Compare & revisions')
 assert.equal(workspace.workspaceTab('/dashboard/schedules'),null)
 assert.equal(workspace.isVersionsPage('/dashboard/schedules'),true)
 for(const tab of workspace.PROJECT_TABS) assert.equal(workspace.isVersionsPage(tab.href),false)

@@ -2217,7 +2217,7 @@ export async function loadWorkspaceProjectFromSupabase(cloudId:string):Promise<P
 // did not change. A concurrent project write invalidates the guarded update.
 export async function saveTrackerFieldsInSupabase(
   projectId: string,
-  edits: Pick<ProjectControlBasis, 'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'>,
+  edits: Pick<ProjectControlBasis, 'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'|'milestoneVariance'>,
   expected?: ProjectControlBasis,
 ): Promise<ProjectControlBasis | null> {
   const db = createClient(), id = toUuid(projectId)
@@ -2227,7 +2227,7 @@ export async function saveTrackerFieldsInSupabase(
   const current: ProjectControlBasis = data.control_basis ?? {}
   if (current.updatedAt !== expected?.updatedAt) return null
   const basis = { ...current }
-  const fields = ['trackerPlan','trackerCategories','trackerActions','trackerHeadings'] as const
+  const fields = ['trackerPlan','trackerCategories','trackerActions','trackerHeadings','milestoneVariance'] as const
   let changed = false
   for (const key of fields) {
     if (!Object.prototype.hasOwnProperty.call(edits, key) || edits[key] === undefined) continue

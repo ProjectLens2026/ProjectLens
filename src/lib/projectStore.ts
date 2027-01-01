@@ -236,7 +236,16 @@ export interface ProjectSourceDocument {
   uploadedAt?: string
 }
 
+// Shared by this project only. Note keys are version UUID, then activity code.
+export type MilestoneVarianceSettings = {
+  columns?: string[]
+  groups?: Record<string, { phase: string; type: string }>
+  notes?: Record<string, Record<string, string>>
+}
+export type MilestoneVarianceEdits = { milestoneVariance: MilestoneVarianceSettings }
+
 export interface ProjectControlBasis {
+  milestoneVariance?: MilestoneVarianceSettings
   // Project Tracker annotations are independent of contract phases and raw XER values.
   trackerPlan?: import('./trackerPhase').PhasePlan
   trackerCategories?: Record<string, string>
@@ -1405,7 +1414,7 @@ export function updateProjectContractDates(
 // Interactive edits commit before changing the UI. An out-of-date basis must
 // be reloaded rather than overwriting another manager's changes.
 export async function saveTrackerEdits(projectId: string,
-  edits: Pick<ProjectControlBasis, 'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'>,
+  edits: Pick<ProjectControlBasis, 'trackerPlan'|'trackerCategories'|'trackerActions'|'trackerHeadings'|'milestoneVariance'>,
   expected: ProjectControlBasis | undefined): Promise<boolean> {
   const project = _projects.find(p => p.id === projectId)
   if (!project || project.controlBasis?.updatedAt !== expected?.updatedAt) return false
@@ -1417,6 +1426,22 @@ export async function saveTrackerEdits(projectId: string,
   notifyListeners()
   idbPutProject(updated).catch(err => console.error('Tracker cache update failed', err))
   return true
+}
+
+// Share the tracker's guarded write, but expose only this feature's settings.
+export async function saveMilestoneVariance(
+  projectId: string,
+  edits: MilestoneVarianceEdits,
+  expected: Pick<Project, 'controlBasis'>,
+): Promise<boolean> {
+  const project = _projects.find(p => p.id === projectId)
+  if (!project || project.deletedAt || project.status === 'Archived' || project.status === 'Deleted') return false
+  if (!edits.milestoneVariance || ('id' in expected && expected.id !== projectId)) return false
+  try {
+    return await saveTrackerEdits(projectId, {milestoneVariance: edits.milestoneVariance}, expected.controlBasis)
+  } catch {
+    return false
+  }
 }
 
 // updateProjectControlBasis — merge project-level schedule requirements and

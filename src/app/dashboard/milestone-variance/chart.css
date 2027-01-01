@@ -1,0 +1,47 @@
+.mv-root .drawerH .mv-trend-open{margin-left:auto;padding:0 7px;border-radius:6px}
+.mv-root .drawerH .mv-trend-open:hover{background:var(--shade);text-decoration:none}
+.mv-root .drawerH .mv-trend-open + .cross{margin-left:0}
+.mv-root .mv-trend-chart{position:relative;min-width:0;max-width:100%;padding:18px 22px 13px;margin:0 0 16px}
+.mv-root .mv-tc-heading,.mv-root .mv-tc-heading h3,.mv-root .mv-tc-key,.mv-root .mv-tc-legend,
+.mv-root .mv-tc-guide,.mv-root .mv-tc-guide span{display:flex;align-items:center}
+.mv-root .mv-tc-heading{justify-content:space-between;gap:7px 15px;flex-wrap:wrap}
+.mv-root .mv-tc-heading h3{gap:8px}
+.mv-root .mv-tc-heading svg{color:var(--blue)}
+.mv-root .mv-tc-heading span,.mv-root .mv-tc-guide{font-size:.8125rem;color:var(--mut)}
+.mv-root .mv-tc-legend{margin:13px 0;flex-wrap:wrap;gap:6px 8px}
+.mv-root .mv-tc-key{gap:7px;padding:3px 3px 3px 9px;border:var(--border);border-radius:6px;max-width:min(100%,296px);min-width:0;font-size:.8125rem;color:#38536e;background:#fbfdff}
+.mv-root .mv-tc-key:hover,.mv-root .mv-tc-key:focus-within{border-color:#afc5df;background:#f4f9ff}
+.mv-root .mv-tc-key span,.mv-root .mv-tc-labels b,.mv-root .mv-tc-labels span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mv-root .mv-tc-key i{width:16px;height:3px;border-radius:3px;flex:none}
+.mv-root .mv-tc-key button{display:grid;place-items:center;width:24px;height:24px;color:var(--mut);border-radius:4px}
+.mv-root .mv-tc-key button:hover{color:var(--ink);background:#e0ebfa}
+.mv-root .mv-tc-bounds{display:grid;grid-template-columns:52px minmax(0,1fr);gap:9px}
+.mv-root .mv-tc-axis{position:relative;color:var(--mut);font-size:.8rem}
+.mv-root .mv-tc-axis span{position:absolute;right:0;transform:translateY(-50%)}
+.mv-root .mv-tc-viewport{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#b8c8db transparent}
+.mv-root .mv-tc-canvas{position:relative}
+.mv-root .mv-tc-canvas svg{display:block;max-width:none;pointer-events:none}
+.mv-root .mv-tc-dot{display:grid;place-items:center;position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:100%}
+.mv-root .mv-tc-dot i,.mv-root .mv-tc-guide i{width:11px;height:11px;border-radius:100%;background:white;border:2.5px solid currentColor;box-shadow:0 0 0 1.5px white}
+.mv-root .mv-tc-dot[data-actual=true] i,.mv-root .mv-tc-guide span:nth-child(2) i{background:currentColor}
+.mv-root .mv-tc-dot[data-active=true] i,.mv-root .mv-tc-dot:focus-visible i{width:14px;height:14px;box-shadow:0 0 0 2px white,0 0 0 4px currentColor}
+.mv-root .mv-tc-labels{display:flex;text-align:center;padding:0 0 8px;font-size:.8125rem;color:#335371}
+.mv-root .mv-tc-labels>div{flex:none;padding:0 5px}
+.mv-root .mv-tc-labels span{font-size:.775rem;color:var(--mut);margin-top:2px}
+.mv-root .mv-tc-guide{gap:5px 18px;flex-wrap:wrap;border-top:var(--border);margin-top:6px;padding-top:10px}
+.mv-root .mv-tc-guide span{gap:6px}
+.mv-root .mv-tc-guide i{width:10px;height:10px;border:2px solid currentColor}
+.mv-root .mv-tc-guide span:last-child{margin-left:auto}
+.mv-root .mv-tc-tip{position:absolute;z-index:5;pointer-events:none;width:min(332px,calc(100% - 22px));padding:12px 14px;border-radius:9px;font-size:.83rem;background:var(--navy);color:white;box-shadow:0 5px 20px #14355530;overflow-wrap:anywhere}
+.mv-root .mv-tc-tip strong,.mv-root .mv-tc-tip small{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.mv-root .mv-tc-tip small{color:#c8ddf5;font-size:.785rem;border-bottom:1px solid #ffffff3d;margin:3px 0 7px;padding-bottom:7px}
+.mv-root .mv-tc-tip div{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin-top:4px}
+.mv-root .mv-tc-tip div span{color:#d3e6fa}
+@media(max-width:680px){
+  .mv-root .mv-trend-chart{padding:13px 11px}
+  .mv-root .mv-tc-bounds{grid-template-columns:42px minmax(0,1fr);gap:6px}
+  .mv-root .mv-tc-guide span:last-child{margin-left:0}
+  .mv-root .mv-tc-key{max-width:100%}
+  .mv-root .drawerH .mv-trend-open{padding:0}
+  .mv-root .drawerH .mv-trend-open svg{display:none}
+}

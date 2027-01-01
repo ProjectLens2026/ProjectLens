@@ -6,6 +6,7 @@ export const isVersionsPage=(path:string)=>path==='/dashboard/schedules'
 export const PROJECT_TABS=[
  {label:'Dashboard',href:PROJECT_DASHBOARD},
  {label:'Project Tracker',href:'/dashboard/tracker'},
+ {label:'Milestone Variance',href:'/dashboard/milestone-variance'},
  {label:'QC & decisions',href:'/dashboard/approval'},
  {label:'Project Controls',href:'/dashboard'},
  {label:'Compare & revisions',href:'/dashboard/changes'}
@@ -14,6 +15,7 @@ export function workspaceTab(path:string):string|null {
  if(path===PROJECT_DASHBOARD)return 'Dashboard'
  if(path==='/dashboard/approval'||path.startsWith('/dashboard/approval/'))return 'QC & decisions'
  if(path==='/dashboard/tracker')return 'Project Tracker'
+ if(path==='/dashboard/milestone-variance')return 'Milestone Variance'
  if(path==='/dashboard/changes')return 'Compare & revisions'
  if(path==='/dashboard'||['lens','controls','reports','report','trace','risks','rfis','procurement','submittals','evm','trend','tia','project-setup'].some(s=>path==='/dashboard/'+s||path.startsWith('/dashboard/'+s+'/')))return 'Project Controls'
  return null
