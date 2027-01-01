@@ -1,7 +1,7 @@
 'use client'
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {ChevronDown, FileSpreadsheet, GitBranch, History, Layers, Search, X} from 'lucide-react'
-import {date, suggestedGroup, type Register, type Milestone} from '@/lib/milestoneVariance'
+import {date, suggestedGroup, type Selection, type Register, type Milestone} from '@/lib/milestoneVariance'
 import type {ScheduleVersion} from '@/lib/projectStore'
 import {scheduleDataDate} from '@/lib/versionBrowser'
 
@@ -33,29 +33,102 @@ export function Popover({id,title,close,children,busy=false}:{id:string;title:st
   </dialog>
 }
 type EditProps={reg:Register; saving:boolean; close:()=>void; error:string}
-export function Choose({reg,columns,canEdit,saving,close,error,apply}:EditProps&{
-  columns:string[];canEdit:boolean;apply:(next:string[],save:boolean)=>void
+function Check({items,picked,disabled,toggle,label}:{
+  items:Milestone[];picked:Set<string>;disabled:boolean;toggle:(add:boolean)=>void;label:string
+}) {
+  const count=items.reduce((n,m)=>n+Number(picked.has(m.key)),0)
+  return <input aria-label={label} type="checkbox" checked={count===items.length}
+    ref={el=>{if(el)el.indeterminate=count>0&&count<items.length}}
+    disabled={disabled} onChange={e=>toggle(e.target.checked)}/>
+}
+
+export function Choose({reg,columns,selected,eventKeys,canEdit,saving,close,error,apply}:EditProps&{
+  columns:string[];selected:Milestone[];eventKeys?:string[];canEdit:boolean;apply:(next:Selection,save:boolean)=>void
 }){
-  const [list,setList]=useState(columns),[query,search]=useState(''),[persist,check]=useState(false)
-  const visible=reg.families.filter(k=>k.toLowerCase().includes(query.toLowerCase().trim()))
+  const [query,search]=useState(''),[persist,check]=useState(false)
+  const [expanded,expand]=useState<Set<string>>(()=>new Set())
+  const [types,setTypes]=useState<string[]|undefined>(eventKeys?undefined:columns)
+  const [picked,setPicked]=useState(()=>new Set(eventKeys||selected.map(m=>m.key)))
+  const q=query.trim().toLowerCase()
+  const selectedRows=reg.all.filter(m=>picked.has(m.key))
+  const unsafe=!types&&selectedRows.some(m=>!m.unique)
+  const grouped=reg.phases.some(p=>p!=='Project')
+  const matches=reg.families.flatMap(k=>{
+    const all=reg.groups.get(k)!
+    const items=!q||k.toLowerCase().includes(q)?all:
+      all.filter(m=>[m.phase,m.name,m.id].some(t=>t.toLowerCase().includes(q)))
+    return items.length?[{k,items,all}]:[]
+  })
+  // The main checkbox selects the type everywhere. As soon as an individual
+  // event is toggled, retain the exact activity IDs across filters and updates.
+  function toggle(items:Milestone[],add:boolean,labels?:string[]) {
+    const next=new Set(picked)
+    for(const m of items)if(add)next.add(m.key);else next.delete(m.key)
+    setPicked(next)
+    if(labels&&types){
+      const set=new Set(types)
+      for(const k of labels)if(add)set.add(k);else set.delete(k)
+      setTypes(Array.from(set))
+    }else setTypes(undefined)
+  }
+  function bulk(add:boolean){
+    if(!q){
+      setPicked(new Set(add?reg.all.map(m=>m.key):[]))
+      setTypes(add?reg.families:[])
+    }else toggle(matches.flatMap(v=>v.items),add,matches.every(v=>v.all.length===v.items.length)?matches.map(v=>v.k):undefined)
+  }
+  function suggested(){
+    setTypes(reg.suggested)
+    setPicked(new Set(reg.suggested.flatMap(k=>reg.groups.get(k)!.map(m=>m.key))))
+    search('')
+  }
+  const hint=grouped?'Find a milestone, activity ID or phase':'Find a milestone or activity ID'
   return <Popover id="columns" title="Choose milestones" close={close} busy={saving}>
-    <div className="psub"><p>Choose up to three milestone types to compare side by side. The full list includes all P6 milestones.</p>
-      <label className="search"><Search className="ic" size={17}/><input type="search" placeholder="Find a milestone type"
+    <div className="psub">
+      <label className="search"><Search className="ic" size={17}/><input type="search" placeholder={hint}
         aria-label="Find a milestone type" value={query} onChange={e=>search(e.target.value)}/></label>
+      <div className="mv-bulk">
+        <button className="textbtn" disabled={saving||!matches.length} onClick={()=>bulk(true)}>{q?'Select matches':'Select all'}</button>
+        <button className="textbtn" disabled={saving||!matches.length} onClick={()=>bulk(false)}>{q?'Clear matches':'Clear all'}</button>
+        <span role="status">{selectedRows.length} of {reg.all.length} selected</span>
+      </div>
     </div>
-    <div id="choices">{visible.map(k=>{
-      const n=list.indexOf(k), items=reg.groups.get(k)!
-      return <label key={k} className={'choice tone'+n} title={items[0].name}>
-        <input type="checkbox" checked={n>=0} disabled={saving||n<0&&list.length>=3}
-          onChange={e=>setList(e.target.checked?[...list,k]:list.filter(v=>v!==k))}/>
-        <span>{k}<small>{items.length} {items.length===1?'event':'events'} · {items.filter(m=>m.baseline).length} matched to baseline</small></span>
-        {n>=0&&<i/>}</label>
-    })}{!visible.length&&<p className="none">No matching types.</p>}</div>
-    {canEdit&&<label className="mv-check"><input type="checkbox" checked={persist} onChange={e=>check(e.target.checked)}/>Save as the default for this project</label>}
+    <div id="choices" key={q}>
+      {matches.map(({k,items,all})=>{
+        const partial=items.length!==all.length
+        const open=expanded.has(k)||partial
+        const count=items.filter(m=>picked.has(m.key)).length
+        const single=items.length===1
+        const first=items[0]
+        return <div key={k} className="mv-choicegroup">
+          <div className="mv-choicehead">
+            <label className="choice" title={first.name}>
+              <Check items={items} picked={picked} disabled={saving} label={k}
+                toggle={b=>toggle(items,b,partial?undefined:[k])}/>
+              <span>{k}<small>{single?[first.phase==='Project'?'':first.phase,first.id,first.kind].filter(Boolean).join(' · '):
+                items.length+(partial?' matching':'')+' events · '+count+' selected'}</small></span>
+            </label>
+            {!single&&!partial&&<button aria-expanded={open} aria-label={'Show activities for '+k} className="mv-unfold"
+              onClick={()=>{const next=new Set(expanded);if(open)next.delete(k);else next.add(k);expand(next)}}>
+              <ChevronDown size={17}/></button>}
+          </div>
+          {!single&&open&&items.map(m=><label className="choice mv-event" key={m.key}>
+            <Check items={[m]} picked={picked} disabled={saving} label={m.id+' '+m.name} toggle={b=>toggle([m],b)}/>
+            <span>{m.phase==='Project'?m.name:m.phase}<small>{m.id} · {m.kind}</small></span>
+            <time>{date(m.current)}</time>
+          </label>)}
+        </div>
+      })}
+      {!matches.length&&<p className="none">No matching milestones.</p>}
+    </div>
+    {canEdit&&<label className="mv-check"><input type="checkbox" checked={persist} disabled={saving} onChange={e=>check(e.target.checked)}/>Save as the default for this project</label>}
+    {persist&&unsafe&&<p className="bad mv-error">Individual selections need unique activity IDs to save. Uncheck the project default to view them now.</p>}
+    {picked.size>selectedRows.length&&<p className="fine mv-error">{picked.size-selectedRows.length} saved selections unavailable in this schedule.</p>}
     {error&&<p role="alert" className="bad mv-error">{error}</p>}
-    <div className="drawerFoot"><button className="textbtn" disabled={saving} onClick={()=>{setList(reg.suggested);search('')}}>Use suggested</button>
-      <span>{list.length} of 3 selected</span>
-      <button className="btn primary" disabled={!list.length||saving} onClick={()=>apply(list,persist)}>{saving?'Saving…':'Apply'}</button></div>
+    <div className="drawerFoot"><button className="textbtn" disabled={saving} onClick={suggested}>Use suggested</button>
+      <button className="btn primary" disabled={!selectedRows.length||saving||persist&&unsafe}
+        onClick={()=>apply(types?{columns:types}:{eventKeys:Array.from(picked)},persist)}>{saving?'Saving…':'Apply'}</button>
+    </div>
   </Popover>
 }
 

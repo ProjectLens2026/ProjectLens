@@ -239,6 +239,8 @@ export interface ProjectSourceDocument {
 // Shared by this project only. Note keys are version UUID, then activity code.
 export type MilestoneVarianceSettings = {
   columns?: string[]
+  // Exact activity selections override type-based columns within this project.
+  eventKeys?: string[]
   groups?: Record<string, { phase: string; type: string }>
   notes?: Record<string, Record<string, string>>
 }

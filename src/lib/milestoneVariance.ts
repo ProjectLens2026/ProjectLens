@@ -95,8 +95,26 @@ export function register(rows:TrackerRow[], settings:MilestoneVarianceSettings={
 
 export type Register=ReturnType<typeof register>
 export function validColumns(columns:string[]|undefined,reg:Register) {
-  const available=Array.from(new Set(columns?.filter(k=>reg.groups.has(k)))).slice(0,3)
+  const available=Array.from(new Set(columns?.filter(k=>reg.groups.has(k))))
   return available.length?available:reg.suggested
+}
+export type Selection = Pick<MilestoneVarianceSettings,'columns'|'eventKeys'>
+
+// Keep the two intents separate. A type applies to all phases. A hand-picked
+// activity must never pull in another phase's milestone of the same type.
+export function resolveSelection(reg:Register,choice:Selection) {
+  if(choice.eventKeys) {
+    const ids=new Set(choice.eventKeys)
+    // register() is already ordered by phase and event date.
+    const selected=reg.all.filter(m=>ids.has(m.key))
+    const columns=Array.from(new Set(selected.map(m=>m.type)))
+    return {selected,columns}
+  }
+  const columns=validColumns(choice.columns,reg)
+  const rank=new Map(columns.map((k,i)=>[k,i]))
+  const selected=reg.all.filter(m=>rank.has(m.type)).sort((a,b)=>
+    order(a.phase,b.phase)||rank.get(a.type)!-rank.get(b.type)!)
+  return {selected,columns}
 }
 export function summaryText(m:Milestone){
   const d=variance(m)

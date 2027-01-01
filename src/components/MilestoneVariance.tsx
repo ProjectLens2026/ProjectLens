@@ -4,7 +4,7 @@ import {Fragment,useMemo,useRef,useState,type CSSProperties} from 'react'
 import {AlertTriangle, CalendarClock, Database, Download, FileSearch, FileSpreadsheet, Flag, Info,
   LayoutGrid, LineChart, List, MessageSquareText, RotateCcw, Search, SlidersHorizontal, Table2} from 'lucide-react'
 import type {TrackerRow} from '@/lib/projectTracker'
-import {date,num,order,register,summaryText,validColumns,variance,type Milestone} from '@/lib/milestoneVariance'
+import {date,num,order,register,summaryText,resolveSelection,variance,type Milestone,type Selection} from '@/lib/milestoneVariance'
 import {saveMilestoneVariance, type MilestoneVarianceSettings, type Project,type ScheduleVersion} from '@/lib/projectStore'
 import {scheduleDataDate} from '@/lib/versionBrowser'
 import {milestoneWorkbook} from '@/lib/milestoneWorkbook'
@@ -23,7 +23,7 @@ const checks:[string,string][]=[['','All variances'],['late','Late'],...[7,14,30
   ['early','Early'],['on','On time'],['issue','Dates to verify'],['negative','Negative float'],['missing','No comparison'],['new','Added in update'],['note','With notes']]
 const options=(values:string[],label:string):[string,string][]=>[['',label],...Array.from(new Set(values)).sort(order).map(v=>[v,v] as [string,string])]
 const tone=(v:number|null)=>v==null?'neutral':v<0?'bad':v>0?'good':'ok'
-const heading=(m:Milestone)=>m.phase+' · '+m.type
+const heading=(m:Milestone)=>m.phase==='Project'?m.type:m.phase+' · '+m.type
 const cell=(phase:string,k:string)=>JSON.stringify([phase,k])
 const empty:MilestoneVarianceSettings={}
 
@@ -34,9 +34,10 @@ function Summary({selected,columns,phase,type,open,select,hasBase}:{
   const measured=selected.map(variance).filter((v):v is number=>v!=null)
   const late=measured.filter(v=>v<0).length, high=measured.filter(v=>v<=-90).length
   const max=measured.reduce((a,v)=>Math.max(a,-v),4), unit=max>80?10:max>20?5:1, scale=Math.ceil(max/(4*unit))*4*unit
-  const visible=Array.from(new Set(selected.map(m=>m.phase)))
+  const grouped=selected.some(m=>m.phase!=='Project')
+  const visible=grouped?Array.from(new Set(selected.map(m=>m.phase))):columns
   const prefix=visible[0]?.match(/^(.*?)(\d+)$/)?.[1]||''
-  const shared=prefix&&visible.every(p=>p.startsWith(prefix)&&/^\d+$/.test(p.slice(prefix.length)))
+  const shared=grouped&&prefix&&visible.every(p=>p.startsWith(prefix)&&/^\d+$/.test(p.slice(prefix.length)))
   const cells=new Map(selected.map(m=>[cell(m.phase,m.type),m]))
   return <section className="box" id="summary" aria-label="Variance overview">
     <div className="metrics">
@@ -47,20 +48,20 @@ function Summary({selected,columns,phase,type,open,select,hasBase}:{
       <button className="mini amber" onClick={()=>select('cut','issue')}><AlertTriangle className="ic" size={17}/>Dates to verify<b>{selected.filter(m=>m.issue).length}</b></button>
     </div>
     <div className="chart">
-      <div className="charthead"><div><strong>Days late by phase</strong><span>vs baseline</span></div>
-        <div className="legend">{columns.map((k,i)=><button key={k} onClick={()=>select('type',k)} title={k}
-          className={'tone'+i+(type===k?' on':'')} aria-label={'Filter '+k}><i/><span>{k}</span></button>)}</div>
+      <div className="charthead"><div><strong>{grouped?'Days late by phase':'Days late by milestone'}</strong><span>vs baseline</span></div>
+        {grouped&&<div className="legend">{columns.map((k,i)=><button key={k} onClick={()=>select('type',k)} title={k}
+          className={'tone'+(i%6)+(type===k?' on':'')} aria-label={'Filter '+k}><i/><span>{k}</span></button>)}</div>}
       </div>
-      <div className="mv-plotwrap"><div className="plot" style={{minWidth:visible.length*(shared?27:72)}}>
+      <div className="mv-plotwrap"><div className="plot" style={{minWidth:visible.length*(grouped?Math.max(columns.length*13+12,shared?42:90):105)}}>
         {[0,1,2,3,4].map(n=><div key={n} className="gridline" style={{bottom:n*25+'%'}}><span>{n*scale/4}</span></div>)}
         {visible.map(p=><div key={p} className={'cluster'+(phase===p?' chosen':'')}>
-          <div className="barset">{columns.map((k,i)=>{
-            const m=cells.get(cell(p,k))
-            return m?<button key={k} className={'bar tone'+i} onClick={()=>open(m)} title={heading(m)+' · '+summaryText(m)}
+          <div className="barset">{(grouped?columns:[p]).map((k,i)=>{
+            const m=cells.get(cell(grouped?p:'Project',k))
+            return m?<button key={k} className={'bar tone'+(i%6)} onClick={()=>open(m)} title={heading(m)+' · '+summaryText(m)}
               aria-label={heading(m)+', '+summaryText(m)} style={{'--size':Math.max(0,-(variance(m)??0))/scale*100+'%'} as CSSProperties}><i/></button>:
               <span key={k} className="bar"/>
           })}</div>
-          <button className="axlabel" onClick={()=>select('phase',p)} title={p} aria-label={'Filter '+p}>{shared?p.slice(prefix.length):p}</button>
+          <button className="axlabel" onClick={()=>select(grouped?'phase':'type',p)} title={p} aria-label={'Filter '+p}>{shared?p.slice(prefix.length):p}</button>
         </div>)}
         {!measured.length&&<div className="nodates">{hasBase?'No matching dates for these milestones.':'Choose a baseline to compare dates.'}</div>}
       </div></div>
@@ -80,16 +81,20 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
   const settings=project.controlBasis?.milestoneVariance||empty
   const notes=settings.notes?.[versionKey]||{}
   const reg=useMemo(()=>register(rows,settings),[rows,settings])
-  const [temporary,pick]=useState<string[]>(),[mode,switchMode]=useState<Mode>('matrix'),[filters,filter]=useState(initial)
+  const [temporary,pick]=useState<Selection>(),[mode,switchMode]=useState<Mode>('matrix'),[filters,filter]=useState(initial)
   const [modal,show]=useState<Modal>(),[detail,setDetail]=useState(''),[queue,setQueue]=useState<string[]>([])
   const [trendFocus,focusTrend]=useState(''),[saving,setSaving]=useState(false),[error,setError]=useState('')
   const [exporting,setExporting]=useState(false),[exportError,failed]=useState('')
   const busy=useRef(false), trendExport=useRef<HTMLButtonElement>(null)
-  const columns=validColumns(temporary||settings.columns,reg)
+  const choice=temporary||settings
+  const hasGroups=reg.phases.some(k=>k!=='Project')
+  const {selected,columns}=useMemo(()=>resolveSelection(reg,
+    !hasGroups&&!choice.columns&&!choice.eventKeys?{columns:reg.families}:choice),[reg,choice,hasGroups])
   const title=project.projectId||project.name, dd=scheduleDataDate(version)
   const versionLabel=labelFor(version)
-  const selected=reg.all.filter(m=>columns.includes(m.type)).sort((a,b)=>order(a.phase,b.phase)||columns.indexOf(a.type)-columns.indexOf(b.type))
   const list=mode==='list',trend=mode==='trend', scope=list&&filters.scope==='all'?reg.all:selected
+  const withPhase=scope.some(m=>m.phase!=='Project')
+  const flat=!withPhase&&!list&&!trend
   const item=reg.all.find(m=>m.key===detail)
   const byKey=new Map(reg.all.map(m=>[m.key,m]))
   const ordered=queue.map(k=>byKey.get(k)).filter((m):m is Milestone=>!!m)
@@ -145,7 +150,7 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
     const next={...settings,groups}
     if(await write(next)){
       const moved=register(rows,next).all.find(m=>m.key===detail)
-      if(moved&&!columns.includes(moved.type))pick([moved.type,...columns].slice(0,3))
+      if(moved&&!choice.eventKeys&&!columns.includes(moved.type))pick({columns:[moved.type,...columns]})
       reset();close()
     }
   }
@@ -190,7 +195,7 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
     <section className="box register">
       <div className="options" data-navigation-controls>
         <div className="seg" aria-label="Display" role="group">
-          <button aria-pressed={mode==='matrix'} onClick={()=>{if(mode!=='matrix'){switchMode('matrix');reset()}}}><LayoutGrid className="ic" size={17}/>By phase</button>
+          <button aria-pressed={mode==='matrix'} onClick={()=>{if(mode!=='matrix'){switchMode('matrix');reset()}}}><LayoutGrid className="ic" size={17}/>{selected.some(m=>m.phase!=='Project')?'By phase':'Selected'}</button>
           <button aria-pressed={list} onClick={()=>{if(!list){switchMode('list');reset()}}}><List className="ic" size={17}/>Milestone list</button>
           <button aria-pressed={trend} onClick={()=>{if(!trend)history()}}><LineChart className="ic" size={17}/>Trend</button>
         </div>
@@ -199,7 +204,7 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
             items={[[ '', selfReference?scheduleTitle(version):'Choose baseline'],...choices.map(v=>[v.id,(v.id===approved?'Approved · ':v.scheduleType==='update'?'Update · ':'')+scheduleTitle(v)] as [string,string])]}/>
         </div>
         {!trend&&<div className="filt">
-          <Select id="phase" label="Phase" value={filters.phase} items={options(scope.map(m=>m.phase),'All phases')} set={phase=>filter({...filters,phase})}/>
+          {withPhase&&<Select id="phase" label="Phase" value={filters.phase} items={options(scope.map(m=>m.phase),'All phases')} set={phase=>filter({...filters,phase})}/>}
           <Select id="vf" label="Variance filter" value={filters.cut} items={checks} set={cut=>filter({...filters,cut})}/>
           {!list&&<button className="btn fil" aria-expanded={filters.expanded} onClick={()=>filter({...filters,expanded:!filters.expanded})}><SlidersHorizontal className="ic" size={16}/>Filters{extra>0&&<span id="fcount">{extra}</span>}</button>}
         </div>}
@@ -213,26 +218,26 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
           items={[['all','All milestones ('+reg.all.length+')'],['selected','Selected milestones ('+selected.length+')']]}/>}
         <Select label="Milestone type" value={filters.type} set={type=>filter({...filters,type})} items={options(scope.map(m=>m.type),'All types')}/>
         {list&&<><Select label="Activity status" value={filters.status} set={status=>filter({...filters,status})} items={options(scope.map(m=>m.status),'All statuses')}/>
-          <Select label="Sort register" value={filters.sort} set={sort=>filter({...filters,sort})} items={[['phase','Phase order'],['late','Most late first'],['date','P6 date'],['tf','Lowest float']]}/></>}
+          <Select label="Sort register" value={filters.sort} set={sort=>filter({...filters,sort})} items={[['phase',withPhase?'Phase order':'Schedule order'],['late','Most late first'],['date','P6 date'],['tf','Lowest float']]}/></>}
         <label className="search"><Search size={16}/><input aria-label="Search milestones" type="search" placeholder="Search by ID, milestone or WBS" value={filters.search} onChange={e=>filter({...filters,search:e.target.value})}/></label>
         <button className="textbtn" onClick={reset}><RotateCcw size={16}/>Reset</button>
       </div>}
       {!trend&&<>
-        {!found.length?<div className="empty"><FileSearch className="ic"/><b>{reg.all.length?'No milestones match these filters.':'No P6 start or finish milestones were found in this version.'}</b>
-          {reg.all.length>0&&<button className="textbtn" onClick={reset}>Clear filters</button>}</div>:
-          <div className="scrollbox" key={mode}>
-            {list?<table className="listtable" aria-label="Milestone register">
-              <thead><tr>{['Milestone / ID','Phase','Baseline',versionLabel,'Variance','Float (wd)','Review','Trend'].map((x,i)=><th key={x} className={i===2?'picked':''}>{x}</th>)}</tr></thead>
+        {!found.length?<div className="empty"><FileSearch className="ic"/><b>{!reg.all.length?'No P6 start or finish milestones were found in this version.':!scope.length?'The selected milestones are unavailable in this version.':'No milestones match these filters.'}</b>
+          {reg.all.length>0&&<button className="textbtn" onClick={scope.length?reset:()=>show('columns')}>{scope.length?'Clear filters':'Choose milestones'}</button>}</div>:
+          <div className="scrollbox" key={JSON.stringify([mode,visibleCols,filters.phase])}>
+            {list||flat?<table className="listtable" aria-label={flat?'Selected milestones':'Milestone register'}>
+              <thead><tr>{['Milestone / ID',...(withPhase?['Phase']:[]),'Baseline',versionLabel,'Variance','Float (wd)','Review','Trend'].map(x=><th key={x} className={x==='Baseline'?'picked':''}>{x}</th>)}</tr></thead>
               <tbody>{found.map(m=><tr key={m.key}>
                 <td><button className="rowname" onClick={()=>open(m)}>{m.name}<small>{m.id} · {m.kind} · {m.status}</small></button></td>
-                <td data-label="Phase">{m.phase}</td><td data-label="Baseline">{date(m.baseline)}</td>
+                {withPhase&&<td data-label="Phase">{m.phase}</td>}<td data-label="Baseline">{date(m.baseline)}</td>
                 <td className="curr" data-label={versionLabel}>{date(m.current)}{m.row.complete&&m.current&&<span className="actual"> A</span>}</td>
                 <td data-label="Variance">{delta(m)}</td><td data-label="Float (wd)">{num(m.tf)}</td>
                 <td data-label="Review">{m.issue?<span className="issue" title={m.issue}><AlertTriangle className="ic" size={16}/>{m.row.bl.match==='New ID'?'New ID':'Verify'}</span>:'—'}</td>
                 <td data-label="History"><button className="textbtn mv-trendbtn" disabled={!m.unique} onClick={()=>history(m)} aria-label={'Trend for '+m.name}><LineChart size={17}/>Trend</button></td>
               </tr>)}</tbody></table>:
-              <table className="matrix" aria-label="Selected milestones by phase"><thead>
-                <tr><th rowSpan={2}>Phase</th>{visibleCols.map(k=><th colSpan={3} key={k} className={'typehead tone'+columns.indexOf(k)}><span title={k}><i/><b>{k}</b></span></th>)}</tr>
+              <table className="matrix" data-wide={visibleCols.length>3} style={{'--matrix-width':(155+visibleCols.length*325)+'px'} as CSSProperties} aria-label="Selected milestones by phase"><thead>
+                <tr><th rowSpan={2}>Phase</th>{visibleCols.map(k=><th colSpan={3} key={k} className={'typehead tone'+(columns.indexOf(k)%6)}><span title={k}><i/><b>{k}</b></span></th>)}</tr>
                 <tr>{visibleCols.map(k=><Fragment key={k}><th className="edge">Baseline</th><th>{versionLabel}</th><th>Variance</th></Fragment>)}</tr>
               </thead><tbody>{Array.from(new Set(found.map(m=>m.phase))).map(p=><tr key={p}>
                 <th scope="row" data-label={'Baseline / '+versionLabel+' / Variance'}>{p}</th>
@@ -248,12 +253,17 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
       </>}
     </section>
     {trend&&<MilestoneTrend key={base?.id||'default'} project={project} version={version} base={base}
-      focusKey={trendFocus} selected={selected} exportRef={trendExport} onReady={setTrendReady} onDownload={download}/>}
+      focusKey={trendFocus} selected={selected} exact={!!choice.eventKeys} exportRef={trendExport} onReady={setTrendReady} onDownload={download}/>}
     {!trend&&<div className="bottomline">Variance = baseline date − P6 date in calendar days. Negative values mean later dates.<span>{title} · {date(dd)}</span></div>}
-    {modal==='columns'&&<Choose reg={reg} columns={columns} canEdit={canEdit} saving={saving} error={error} close={close}
+    {modal==='columns'&&<Choose reg={reg} columns={columns} selected={selected} eventKeys={choice.eventKeys} canEdit={canEdit} saving={saving} error={error} close={close}
       apply={async(next,persist)=>{
-        if(persist&&!await write({...settings,columns:next}))return
-        pick(next);reset();close()
+        if(persist){
+          const updated={...settings}
+          delete updated.columns
+          delete updated.eventKeys
+          if(!await write({...updated,...next}))return
+        }
+        pick(next);reset();focusTrend('');close()
         if(!trend)switchMode('matrix')
       }}/>}
     {modal==='sources'&&<Sources reg={reg} version={version} base={base} approved={approved} close={close}

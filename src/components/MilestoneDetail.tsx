@@ -353,7 +353,7 @@ export default function MilestoneDetail(p:Props){
     }}>
     <div id="detail" style={{overflowWrap:'anywhere'}}>
       <header className="drawerH">
-        <div className={'markIcon tone'+Math.max(0,p.columns.indexOf(m.type))}><Flag className="ic" size={22}/></div>
+        <div className={'markIcon tone'+Math.max(0,p.columns.indexOf(m.type))%6}><Flag className="ic" size={22}/></div>
         <div><h2 id="dtitle">{title}</h2><small>{m.id&&m.id+' · '}{m.kind} milestone · {mode}</small></div>
         {m.unique&&<button className="textbtn mv-trend-open" disabled={p.saving} onClick={()=>p.onTrend(m)}
           title="View this milestone across schedule updates"><TrendingUp className="ic" size={16}/>Trend</button>}

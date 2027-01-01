@@ -4,7 +4,7 @@ require.extensions['.ts'] = (mod, p) => mod._compile(ts.transpileModule(fs.readF
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}
 }).outputText, p)
 const {
-  register, varianceRows, validColumns, variance, summaryText, activeSchedules, defaultBase, date, num
+  register, varianceRows, validColumns, resolveSelection, variance, summaryText, activeSchedules, defaultBase, date, num
 } = require('../src/lib/milestoneVariance')
 
 const task = (id, code, name, kind, attrs={}) => ({
@@ -64,7 +64,38 @@ assert.equal(variance(newEvent),null)
 assert.deepEqual(validColumns(undefined,register([])),[])
 assert.deepEqual(validColumns(['Missing'],reg),reg.suggested)
 assert.deepEqual(validColumns(['Missing',c.type,c.type,b.type],reg),[c.type,b.type])
-assert.deepEqual(validColumns(reg.families.slice().reverse(),reg),reg.families.slice().reverse().slice(0,3))
+const phaseTypes=Array.from({length:18},(_,n)=>'Handover '+(n+1))
+const fullPhase=register(varianceRows(analysis(...phaseTypes.map((type,n)=>
+  task(String(n+1),'H-'+n,type+' - Pier11','TT_FinMile')))))
+assert.equal(fullPhase.groups.size,phaseTypes.length)
+assert.deepEqual(validColumns(undefined,fullPhase),fullPhase.families.slice(0,3),'Initially suggest three types')
+const allTypes=phaseTypes.slice().reverse()
+assert.deepEqual(validColumns(allTypes,fullPhase),allTypes,'Keep the entire phase in the chosen order')
+const custom=allTypes.slice(2,9)
+assert.deepEqual(validColumns([custom[0],'Removed',...custom,custom[2]],fullPhase),custom,
+  'Skip missing and repeated labels without truncating a custom selection')
+
+// Each phase has all six types, but the reviewer chose a different three in each.
+const checks=['Access','Power','Inspection','Training','Testing','Closeout']
+const pierTasks=[10,2].flatMap(pier=>
+  checks.map((name,j)=>task(String(pier*10+j),'P'+pier+'-'+j,name+' - Pier'+pier,'TT_FinMile',{
+    wbs_path:['Harbour improvements','Pier'+pier],
+    early_end_date:'2028-04-'+[26,22,28,12,16,14][j]
+  })))
+const sharedTypes=register(varianceRows(analysis(...pierTasks)))
+const picks=['P10-1','P2-2','P10-5','P2-0','P10-3','P2-4'].map(id=>event(sharedTypes,id).key)
+const chosen=resolveSelection(sharedTypes,{columns:checks,eventKeys:[...picks,picks[0],'p6:REMOVED']})
+assert.deepEqual(chosen.selected.map(m=>m.id),['P2-4','P2-0','P2-2','P10-3','P10-5','P10-1'],
+  'Order exact events by phase number and then by event date without including matching types elsewhere')
+assert.deepEqual(resolveSelection(sharedTypes,{eventKeys:picks}).selected,chosen.selected)
+for(const eventKeys of [[],['p6:REMOVED']]){
+  assert.deepEqual(resolveSelection(sharedTypes,{columns:checks,eventKeys}).selected,[],
+    'An empty or unmatched event selection must never select other milestones')
+}
+const legacy=resolveSelection(sharedTypes,{columns:['Power','Access']})
+assert.deepEqual(legacy.columns,['Power','Access'])
+assert.deepEqual(legacy.selected.map(m=>m.id).sort(),['P10-0','P10-1','P2-0','P2-1'],
+  'Existing type selections still include all matching phases')
 
 const saved = {groups:{'P-1':{phase:'Custom section',type:'Ready for occupancy'}}}
 const customized = register(rows,saved)

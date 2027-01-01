@@ -11,7 +11,7 @@ import {Select,scheduleName,scheduleTitle,Popover} from './MilestoneControls'
 import MilestoneTrendChart from './MilestoneTrendChart'
 
 type Props={
-  project:Project;version:ScheduleVersion;base?:ScheduleVersion;selected:Milestone[];focusKey:string
+  project:Project;version:ScheduleVersion;base?:ScheduleVersion;selected:Milestone[];focusKey:string;exact:boolean
   exportRef:RefObject<HTMLButtonElement>;onReady:(ready:boolean)=>void
   onDownload:(blob:Blob,name:string)=>void
 }
@@ -90,7 +90,7 @@ export default function MilestoneTrend(p:Props){
   const [point,inspect]=useState<{row:TrendRow;index:number}>()
   const tray=useRef<HTMLDivElement>(null)
   const results=useRef<HTMLDivElement>(null)
-  const typeKey=JSON.stringify(unique(selected.map(m=>m.type)))
+  const typeKey=JSON.stringify([p.exact,focusKey,unique(selected.map(m=>p.exact?m.key:m.type))])
   const initialTypes=useRef(typeKey)
   useEffect(()=>{
     if(typeKey===initialTypes.current)return
@@ -116,7 +116,7 @@ export default function MilestoneTrend(p:Props){
   },[limit,complete])
   const chosen=new Set(selected.map(m=>m.key))
   const selectedTypes=new Set(selected.map(m=>m.type))
-  const selectedRows=rows.filter(r=>chosen.has(r.key)||selectedTypes.has(r.type))
+  const selectedRows=rows.filter(r=>chosen.has(r.key)||!p.exact&&selectedTypes.has(r.type))
   const check=(r:TrendRow)=>(!phase||phase===r.phase)&&(!type||type===r.type)&&
     (!query.trim()||(eventLabel(r)+' '+r.type).toLowerCase().includes(query.trim().toLowerCase()))
   const pool=scope==='selected'?selectedRows:rows
@@ -178,9 +178,9 @@ export default function MilestoneTrend(p:Props){
       <section className="box mv-history-table">
         <div className="options">
           <Select label="Trend scope" value={scope} set={setScopeTo}
-            items={[['all','All milestones ('+rows.length+')'],['selected','Chosen types ('+selectedRows.length+')'],['charted','Charted only ('+plotted.length+')']]}/>
-          <Select label="Trend phase" value={phase} set={setPhase}
-            items={[[ '', 'All phases'],...options(unique(pool.map(r=>r.phase)))]}/>
+            items={[['all','All milestones ('+rows.length+')'],['selected','Selected milestones ('+selectedRows.length+')'],['charted','Charted only ('+plotted.length+')']]}/>
+          {(phase||pool.some(r=>r.phase!=='Project'))&&<Select label="Trend phase" value={phase} set={setPhase}
+            items={[[ '', 'All phases'],...options(unique(pool.map(r=>r.phase)))]}/>}
           <Select label="Trend milestone type" value={type} set={setType}
             items={[[ '', 'All types'],...options(unique(pool.map(r=>r.type)))]}/>
           <label className="search"><Search size={16}/><input aria-label="Find milestones to chart" type="search"

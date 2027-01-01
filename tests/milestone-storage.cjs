@@ -46,7 +46,9 @@ const store=moduleApi('projectStore.ts',{'./supabase/db':api},
 const asProject=(id,row)=>({id,versions:[{id:'v1'}],controlBasis:row.control_basis})
 ;(async()=>{
   const save=store.saveMilestoneVariance
-  const settings={columns:['Closeout'], groups:{'FIN-24':{type:'Closeout',phase:'West'}},
+  const columns=['Start','Waterproofing','Inspection','Access','Occupancy','Final review','Closeout']
+  const eventKeys=['p6:E-1','p6:E-3','p6:E-5','p6:W-2','p6:W-4','p6:FIN-24']
+  const settings={columns:[...columns],eventKeys:[...eventKeys], groups:{'FIN-24':{type:'Closeout',phase:'West'}},
     notes:{v1:{'FIN-24':'Follow up'},v2:{'FIN-24':'Verified'}}}
   const before=asProject(projectId,structuredClone(initial))
   before.controlBasis.projectProfile.address='Client value'
@@ -59,6 +61,10 @@ const asProject=(id,row)=>({id,versions:[{id:'v1'}],controlBasis:row.control_bas
   const saved=store.loadProjects()[0]
   assert.equal(saved,store.mirror)
   assert.deepEqual(saved.controlBasis.milestoneVariance,settings)
+  assert.deepEqual(rows.get(projectId).control_basis.milestoneVariance.columns,columns)
+  assert.deepEqual(saved.controlBasis.milestoneVariance.columns,columns,'Keep every saved type in the original order')
+  assert.deepEqual(rows.get(projectId).control_basis.milestoneVariance.eventKeys,eventKeys)
+  assert.deepEqual(saved.controlBasis.milestoneVariance.eventKeys,eventKeys,'Keep exact selections across phases')
   assert.equal(saved.controlBasis.projectProfile.address,'Server value')
   assert.deepEqual(saved.controlBasis.trackerHeadings,['My work'])
   assert.deepEqual(saved.versions,before.versions)
@@ -75,9 +81,10 @@ const asProject=(id,row)=>({id,versions:[{id:'v1'}],controlBasis:row.control_bas
   assert.equal(store.loadProjects()[0],saved)
   assert.equal(changes,1)
   race=false
-  assert.equal(await save(projectId,{milestoneVariance:{...settings,columns:['Start']}},saved),true)
+  assert.equal(await save(projectId,{milestoneVariance:{...settings,columns:['Start'],eventKeys:[]}},saved),true)
   assert.deepEqual(patchLog,[['control_basis','updated_at'],['control_basis','updated_at']])
   assert.deepEqual(row.control_basis.milestoneVariance.notes,settings.notes)
+  assert.deepEqual(row.control_basis.milestoneVariance.eventKeys,[],'An empty event selection is explicit')
   const empty={updated_at:'r2',control_basis:null}
   rows.set(otherId,empty)
   store.seed([asProject(otherId,empty)])
