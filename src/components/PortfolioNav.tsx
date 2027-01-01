@@ -1,8 +1,9 @@
 'use client'
-import { Suspense } from 'react'
+import { Suspense, useEffect, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Building2, CreditCard, Folders, LayoutDashboard, Users } from 'lucide-react'
+import { Building2, CreditCard, Folders, LayoutDashboard, UserPlus, Users } from 'lucide-react'
 import type { Permissions } from '@/lib/usePermissions'
 
 export function portfolioUrl(projects: boolean, group?: string | null) {
@@ -12,7 +13,36 @@ export function portfolioUrl(projects: boolean, group?: string | null) {
   return '/dashboard/workspace' + (query.toString() ? '?' + query.toString() : '')
 }
 
+// This private directory is governed by a reviewed operator grant. Its
+// visibility never changes any of the company or project permission flags.
+export function useSignupAccess(p: Permissions) {
+  const id = !p.loading && p.isAuthenticated ? p.user?.id : null
+  const [access, setAccess] = useState<{ id: string; state: 'allowed' | 'denied' | 'unavailable' } | null>(null)
+  useEffect(() => {
+    if (!id) {
+      setAccess(null)
+      return
+    }
+    const controller = new AbortController()
+    const { signal } = controller
+    async function check(userId: string) {
+      const result = await createClient().rpc('cpmreview_can_view_enrollments').abortSignal(signal)
+      if (!signal.aborted) setAccess({
+        id: userId, state: result.error ? 'unavailable' : result.data === true ? 'allowed' : 'denied',
+      })
+    }
+    void check(id).catch(() => {
+      if (!signal.aborted) setAccess({id, state: 'unavailable'})
+    })
+    return () => controller.abort()
+  }, [id])
+  if (p.loading) return 'loading'
+  if (!id) return 'denied'
+  return access?.id === id ? access.state : 'loading'
+}
+
 function Links({ permissions: p }: { permissions: Permissions }) {
+  const signups = useSignupAccess(p)
   const path = usePathname(),
     params = useSearchParams()
   const workspace = path === '/dashboard/workspace'
@@ -28,7 +58,12 @@ function Links({ permissions: p }: { permissions: Permissions }) {
       icon: Folders,
     },
     ...(p.isPlatformOwner
-      ? [{ label: 'Companies', to: '/dashboard/portfolio', active: path === '/dashboard/portfolio', icon: Building2 }]
+      ? [
+          { label: 'Companies', to: '/dashboard/portfolio', active: path === '/dashboard/portfolio', icon: Building2 },
+        ]
+      : []),
+    ...(signups === 'allowed'
+      ? [{ label: 'Signups', to: '/dashboard/portfolio/signups', active: path === '/dashboard/portfolio/signups', icon: UserPlus }]
       : []),
     ...(p.can.manageWorkspace
       ? [

@@ -35,6 +35,8 @@ import {
   getOrgPlanInfo, OrgPlanInfo,
 } from '@/lib/supabase/db'
 
+import { SELF_SERVICE_CHECKOUT_ENABLED, requestAccessHref } from '@/lib/launchPolicy'
+
 type TabId = 'workspace' | 'members' | 'invitations' | 'notifications' | 'billing'
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'workspace', label: 'Workspace', icon: '🏢' },
@@ -154,7 +156,7 @@ function WorkspaceTab({ perms }: { perms: ReturnType<typeof usePermissions> }) {
                 sales@cpmreview.com
               </a>
               <div className="text-xs text-slate-500 mt-0.5">
-                Pricing, demonstrations, company access, and enterprise inquiries
+                Pricing and demonstrations. <a className="font-semibold text-blue-600" href={requestAccessHref('company')}>Ask about Company access</a>
               </div>
             </div>
           </div>
@@ -818,7 +820,7 @@ function BillingTab({ perms }: { perms: ReturnType<typeof usePermissions> }) {
         {/* Trial state — show countdown */}
         {plan.subscriptionStatus === 'trial' && !plan.trialExpired && (
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 text-xs text-blue-900">
-            ⏳ You're on a 15-day free trial. <strong>{plan.daysLeftInTrial} day{plan.daysLeftInTrial === 1 ? '' : 's'} left.</strong> Subscribe now to keep your projects, TIA, Trend, and EVM after day 16.
+            ⏳ You're on a 15-day free trial. <strong>{plan.daysLeftInTrial} day{plan.daysLeftInTrial === 1 ? '' : 's'} left.</strong> Review plans for continued access after your trial ends.
           </div>
         )}
 
@@ -826,6 +828,7 @@ function BillingTab({ perms }: { perms: ReturnType<typeof usePermissions> }) {
         <div className="flex flex-wrap gap-2">
           {/* Subscribe — for trial users (with or without expired trial) and canceled users */}
           {(plan.subscriptionStatus === 'trial' || plan.subscriptionStatus === 'canceled') && (
+            !SELF_SERVICE_CHECKOUT_ENABLED ? <a href={requestAccessHref('pro')} className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-5 py-2 rounded-lg">Ask about Pro</a> :
             <button
               onClick={startCheckout}
               disabled={checkoutLoading}
@@ -869,11 +872,13 @@ function BillingTab({ perms }: { perms: ReturnType<typeof usePermissions> }) {
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-xs text-slate-600">
         <div className="font-bold text-slate-800 mb-2 text-sm">How billing works</div>
         <ul className="space-y-1.5 leading-relaxed">
+          {SELF_SERVICE_CHECKOUT_ENABLED ? <>
           <li>• First 2 months: <strong>$49.50/month</strong> (50% launch discount)</li>
           <li>• Month 3 onwards: <strong>$99/month</strong></li>
           <li>• No pro-rating. Each month billed in full.</li>
           <li>• Cancel anytime. You keep access until your paid period ends.</li>
-          <li>• Need more than 5 projects? <a href="mailto:sales@cpmreview.com" className="text-blue-600 hover:underline">Contact sales</a></li>
+          </> : <li>Submitting plan interest leaves your access and billing unchanged.</li>}
+          <li>Need more projects? <a href={requestAccessHref('company')} className="text-blue-600 hover:underline">Ask about Company</a></li>
         </ul>
       </div>
     </div>

@@ -580,7 +580,7 @@ function FilterSession(p: DashboardSource) {
       return g.rows.map((r,i) => {
         const cells = grid.cells.get(r.id)
         return {
-          item: [r.code,r.name].filter(Boolean).join(' · '),
+          id: r.code, item: r.name,
           band: i ? '' : band,
           span: tabular ? undefined : r,
           values: cols.map(c => {
@@ -591,10 +591,11 @@ function FilterSession(p: DashboardSource) {
       })
     })
     printSelection({
-      title: 'Filters · ' + result.title,
-      meta: [data.projectTitle, data.versionLabel || p.version.fileName, 'Data date ' + pretty(data.dataDate, true),
-        grid.allProject ? '' : modes[mode], grid.planned ? [grid.range.ref,grid.range.from,grid.range.to].join(' · ') : '',
-        result.desc,result.notice,tabular ? 'Table' : 'Gantt · Bars show date spans without dependency arrows'],
+      title: result.title,
+      project: data.projectTitle, version: data.versionLabel || p.version.fileName, dataDate: data.dataDate,
+      activityCount: result.count, notice: result.notice,
+      meta: [!grid.allProject && (mode === 4 || mode === 5 || s.scope !== 'Entire project' && mode < 4) ? modes[mode] : '',
+        grid.planned ? [grid.range.ref, pretty(grid.range.from,true), pretty(grid.range.to,true)].join(' · ') : '', result.desc],
       columns: cols.map(c => c.label), rows
     },say)
   }

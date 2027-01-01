@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import VersionNavigation, { VersionContent } from '@/components/VersionNavigation'
-import { SELF_SERVICE_CHECKOUT_ENABLED, COMPANY_HREF } from '@/lib/launchPolicy'
+import { SELF_SERVICE_CHECKOUT_ENABLED, requestAccessHref } from '@/lib/launchPolicy'
 import './workspace.css'
 import './project-tabs.css'
 import WorkspaceHeader from '@/components/WorkspaceHeader'
@@ -189,7 +189,7 @@ function PaywallScreen({ planInfo }: { planInfo: OrgPlanInfo }) {
     }
   }
 
-  if (!SELF_SERVICE_CHECKOUT_ENABLED) return <div className="flex-1 overflow-y-auto bg-slate-50 p-6"><div className="mx-auto mt-16 max-w-xl rounded-2xl border border-slate-200 bg-white p-8"><h1 className="text-2xl font-bold text-slate-900">Workspace access needs review</h1><p className="mt-3 text-sm text-slate-600">Contact us to confirm access for your workspace.</p><a href={COMPANY_HREF} className="mt-6 inline-block rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white">Contact CPMreview</a><p className="mt-4 text-xs text-slate-500">If you have an existing subscription, you can manage it in Settings → Billing.</p></div></div>
+  if (!SELF_SERVICE_CHECKOUT_ENABLED) return <div className="flex-1 overflow-y-auto bg-slate-50 p-6"><div className="mx-auto mt-16 max-w-xl rounded-2xl border border-slate-200 bg-white p-8"><h1 className="text-2xl font-bold text-slate-900">Workspace access needs review</h1><p className="mt-3 text-sm text-slate-600">Send your plan interest to the CPMreview team. Your workspace access stays the same until it’s updated separately.</p><a href={requestAccessHref('company')} className="mt-6 inline-block rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white">Review plan options</a><p className="mt-4 text-xs text-slate-500">If you have an existing subscription, you can manage it in Settings → Billing.</p></div></div>
 
   const headline = planInfo.subscriptionStatus === 'canceled'
     ? 'Your subscription has ended'
@@ -252,7 +252,7 @@ function PaywallScreen({ planInfo }: { planInfo: OrgPlanInfo }) {
           )}
 
           <p className="text-[11px] text-slate-400 mt-4">
-            Need more projects? <a href={COMPANY_HREF} className="text-blue-600 hover:underline">Contact sales</a>
+            Need more projects? <a href={requestAccessHref('company')} className="text-blue-600 hover:underline">Ask about Company</a>
           </p>
         </div>
       </div>

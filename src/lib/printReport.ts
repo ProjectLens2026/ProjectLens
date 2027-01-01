@@ -48,10 +48,11 @@ export function printReport(areaId: string, opts: PrintOptions = {}): void {
   // Lock every exported report to US Letter portrait.  The previous print path
   // left page size to the browser, which could produce different scaling / margins
   // between pages and printers.  Keep all printable geometry owned here.
+  const label = !footerLabel || footerLabel === 'CPMreview' ? 'CPMreview     /     Nobel Project Management Services' : footerLabel
   const footerCss = pageNumbers
     ? `@page { size: Letter portrait; margin: 0.48in 0.52in 0.58in 0.52in; }
-       @page { @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #9ca3af; } }
-       ${footerLabel ? `@page { @bottom-left { content: ${JSON.stringify(footerLabel).replace(/</g,'\\\\3c ')}; font-size: 8pt; color: #9ca3af; } }` : ''}`
+       @page { @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt Arial; color: #586e82; } }
+       ${label ? `@page { @bottom-left { content: ${JSON.stringify(label).replace(/</g,'\\\\3c ')}; font: 7.5pt Arial; color: #586e82; } }` : ''}`
     : `@page { size: Letter portrait; margin: 0.5in; }`
 
   const printCss = `

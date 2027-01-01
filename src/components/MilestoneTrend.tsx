@@ -145,13 +145,14 @@ export default function MilestoneTrend(p:Props){
     setError('')
     printSelection({
       title:'Milestone Variance · Trend',
-      meta:[project.projectId||project.name,'Selected schedule · '+scheduleTitle(version),
+      project:project.projectId||project.name,version:scheduleName(version),dataDate:scheduleDataDate(version),
+      meta:[
         'Through '+scheduleTitle(sequence[limit]),mode==='delta'?'Variance from baseline':'Change from previous submission',
         'Negative means later in calendar days · A means actual',scope+' milestones',phase,type,
         failed.length?'Unavailable schedules · '+failed.map(scheduleName).join(', '):''],
       columns:versions.map((v,i)=>[shortName(i),v.label,date(v.dataDate,true)].join(' · ')),
-      first:'Milestone / ID',
-      rows:visible.map(r=>({item:eventLabel(r)+' · '+r.kind,
+      first:'Milestone',
+      rows:visible.map(r=>({id:r.id,item:r.name,detail:[r.phase,r.kind].filter(Boolean).join(' · '),
         values:r.points.map((pt,i)=>date(pt.date,true)+(pt.actual?' A':'')+' · '+(pt.issue||(!i?'Baseline':shown(pt[mode]))))}))
     },setError)
   }

@@ -17,7 +17,7 @@ import {createClient} from '@/lib/supabase/client'
 export default function WorkspaceHeader({user}:{user:{name:string;company:string;initials:string}}){
  const folders=useScheduleFolders()
  const path=usePathname(),router=useRouter(),state=useProjectWorkspace(),navigation=useVersionNavigation(),permissions=usePermissions(),[error,setError]=useState('')
- const portfolio=['/dashboard/workspace','/dashboard/enterprise','/dashboard/portfolio','/dashboard/projects','/dashboard/settings'].includes(path),identity=permissions.user
+ const portfolio=['/dashboard/workspace','/dashboard/enterprise','/dashboard/portfolio','/dashboard/portfolio/signups','/dashboard/projects','/dashboard/settings'].includes(path),identity=permissions.user
  const {project}=state,tab=workspaceTab(path),info=project?workspaceIdentity(project):null
  const dashboard=path===PROJECT_DASHBOARD, library=isVersionsPage(path)
  const tabBar=useRef<HTMLElement>(null)

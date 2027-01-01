@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import { requestAccessHref } from '@/lib/launchPolicy'
 import { HELP_FAQS } from '@/lib/helpKnowledge'
 
 const FEATURES = [
@@ -21,7 +22,7 @@ export default function HelpPage() {
       </section>
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <ContactCard icon="✉" title="Support" value="support@cpmreview.com" link="mailto:support@cpmreview.com" detail="Product questions, account help and issue reports." />
-        <ContactCard icon="💼" title="Sales" value="sales@cpmreview.com" link="mailto:sales@cpmreview.com" detail="Company access and enterprise inquiries." />
+        <ContactCard icon="💼" title="Plans" value="Ask about Pro or Company" link={requestAccessHref('company')} detail="Send your plan interest from this account." />
         <ContactCard icon="📨" title="General information" value="info@cpmreview.com" link="mailto:info@cpmreview.com" detail="General inquiries and demonstrations." />
         <ContactCard icon="📞" title="Phone" value="+1 571 778 7028" link="tel:+15717787028" detail="Include the page name and a description when reporting an issue." />
       </section>
@@ -51,7 +52,7 @@ export default function HelpPage() {
 
 function ContactCard({ icon, title, value, link, detail }: { icon: string; title: string; value: string; link: string; detail: string }) {
   return (
-    <a href={link} target={link.startsWith('mailto:') || link.startsWith('tel:') ? undefined : '_blank'} rel="noreferrer"
+    <a href={link} target={link.startsWith('https:') ? '_blank' : undefined} rel="noreferrer"
       className="bg-white border border-slate-200 hover:border-blue-300 hover:shadow-sm rounded-xl p-4 transition-all block group">
       <div className="flex items-center gap-2 mb-1">
         <span className="text-xl">{icon}</span>

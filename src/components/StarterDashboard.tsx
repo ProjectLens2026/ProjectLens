@@ -3,7 +3,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, FileUp, Flag, LockKeyhole, LogOut, TrendingDown} from 'lucide-react'
 import {createClient} from '@/lib/supabase/client'
-import {PRO_HREF} from '@/lib/launchPolicy'
+import {PRO_HREF,requestAccessHref} from '@/lib/launchPolicy'
 import {Mark} from './PublicBrand'
 import {calendarDayDifference} from '@/lib/calendarDate'
 import {checkUpdate, compareStarter, readStarterSchedule, starterWindow, validSnapshot, type Snapshot, type StarterProject} from '@/lib/starterSchedule'
@@ -59,7 +59,7 @@ function DashboardView({project,today,sample,preview=false}:{project:StarterProj
   const age=calendarDayDifference(source.date,today)
   const [selected,select]=useState(0)
   const active=diff?.top[selected]
-  const pro=sample?'/#plans':PRO_HREF
+  const pro=sample?PRO_HREF:requestAccessHref('pro')
   const starts=critical.filter(e=>e.label==='Start').length
   function showEvents(criticalOnly:boolean){
     setFocus(criticalOnly)
@@ -217,7 +217,7 @@ export default function StarterDashboard({sample=false,signupOpen=true}:{sample?
         <Mark light/>
         CPM<span>review</span>
       </a>
-      {sample?<a className="st-button" href="/start">{signupOpen?'Start one project free':'Request free access'} <ArrowRight/></a>:
+      {sample?<a className="st-button" href="/start">{signupOpen?'Start one project free':'Check signup'} <ArrowRight/></a>:
       <button className="st-signout" onClick={signOut}><LogOut/> Sign out</button>}
     </div></header>
     <main className="st-content">
@@ -255,7 +255,7 @@ export default function StarterDashboard({sample=false,signupOpen=true}:{sample?
       {ready&&project&&today&&!proposal&&<DashboardView key={project.updated_at+today} project={project} today={today} sample={sample}/>}
       <footer className="st-between">
         <span>CPMreview by Nobel Project Management Services</span>
-        {sample?<a href="/">Back to CPMreview</a>:<a href={PRO_HREF}>Request Pro access</a>}
+        {sample?<a href="/">Back to CPMreview</a>:<span><a href={requestAccessHref('pro')}>Ask about Pro</a>　·　<a href={requestAccessHref('company')}>Ask about Company</a></span>}
       </footer>
     </main>
   </div>

@@ -162,12 +162,13 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
     if(trend){trendPrint.current?.click();return}
     printSelection({
       title:'Milestone Variance · '+(list?'Milestone list':flat?'Selected milestones':'By phase'),
-      meta:[title,scheduleTitle(version),base?'Baseline · '+scheduleTitle(base):'No baseline selected',
+      project:title,version:scheduleName(version),dataDate:dd,
+      meta:[base?'Baseline · '+scheduleTitle(base):'No baseline selected',
         filters.phase,filters.type,filters.status,checks.find(([key])=>key===filters.cut)?.[1],
         'Baseline minus selected date in calendar days · Negative means later · A means actual'],
-      first:'Milestone / ID',
+      first:'Milestone',
       columns:[...(withPhase?['Phase']:[]),'Type','Baseline','Selected','Variance (cd)','Float (wd)','Status','Review'],
-      rows:found.map(m=>({item:[m.id,m.name,m.kind].join(' · '),
+      rows:found.map(m=>({id:m.id,item:m.name,detail:m.kind,
         values:[...(withPhase?[m.phase]:[]),m.type,date(m.baseline,true),date(m.current,true)+(m.row.complete&&m.current?' A':''),num(variance(m)),m.tf,m.status,m.issue]}))
     },failed)
   }

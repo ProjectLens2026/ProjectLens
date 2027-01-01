@@ -1,6 +1,6 @@
 import { ArrowRight, Building2, GanttChart, Check, ClipboardList, FileUp, Folder, TrendingUp } from 'lucide-react'
 import PublicBrand, { Mark } from '@/components/PublicBrand'
-import { COMPANY_HREF, PRO_HREF, SALES_EMAIL, SUPPORT_EMAIL } from '@/lib/launchPolicy'
+import { COMPANY_HREF, PRO_HREF, SUPPORT_EMAIL } from '@/lib/launchPolicy'
 import { signupReady } from '@/lib/starterServer'
 import './landing.css'
 
@@ -30,13 +30,13 @@ const steps = [
 
 export default async function Home() {
   const ready = await signupReady()
-  const action = ready ? 'Start one project free' : 'Request free access'
+  const action = ready ? 'Start one project free' : 'Check signup availability'
   const plans = [
     { name: 'Free', intro: 'One project', icon: Folder, link: '/start', cta: action,
       features: ['Baseline vs. latest update', 'Today’s critical starts and finishes', '14-day lookahead', 'Five biggest milestone delays'] },
-    { name: 'Pro', intro: 'For one project team', icon: GanttChart, link: PRO_HREF, cta: 'Request Pro access',
+    { name: 'Pro', intro: 'For one project team', icon: GanttChart, link: PRO_HREF, cta: 'Start free and ask about Pro',
       plus: 'Everything in Free, plus', features: ['Project Tracker and Filters', 'Full milestone history and variance', 'Critical and float paths', 'Team actions, meeting briefs and exports'] },
-    { name: 'Company', intro: 'For multiple projects', icon: Building2, link: COMPANY_HREF, cta: 'Contact us',
+    { name: 'Company', intro: 'For multiple projects', icon: Building2, link: COMPANY_HREF, cta: 'Start free and ask about Company',
       plus: 'Everything in Pro, plus', features: ['Portfolio dashboard', 'Multiple projects and groups', 'Team invitations', 'Company roles and project access'] },
   ]
   return <div className="lp">
@@ -46,7 +46,7 @@ export default async function Home() {
         <nav aria-label="Explore CPMreview">
           <a href="#how">How it works</a><a href="#plans">Plans</a><a href="#company">For companies</a>
         </nav>
-        <div className="lp-account"><a href="/login">Sign in</a><a href="/start" className="lp-btn">{ready ? 'Start free' : 'Free access'}</a></div>
+        <div className="lp-account"><a href="/login">Sign in</a><a href="/start" className="lp-btn">{ready ? 'Start free' : 'Check signup'}</a></div>
       </div>
     </header>
     <main>
@@ -76,7 +76,7 @@ export default async function Home() {
       <section id="plans" className="lp-plans">
         <div className="lp-wrap">
           <h2>Start with one project.</h2>
-          <p>Compare schedules for free. Add more tools or projects when you need them.</p>
+          <p>Every new account starts on Free. Choose Pro or Company to tell us which features you need.</p>
           <div className="lp-cards">
             {plans.map(({name,intro,icon: Icon,link,cta,plus,features}) =>
               <article key={name} id={name === 'Company' ? 'company' : undefined}>
@@ -86,7 +86,7 @@ export default async function Home() {
                 <a href={link} className={'lp-btn' + (plus ? ' lp-outline' : '')}>{cta}</a>
               </article>)}
           </div>
-          <p className="lp-explain">Free keeps one baseline and one replaceable update. No credit card required. For paid plans, email <a href={COMPANY_HREF}>{SALES_EMAIL}</a>.</p>
+          <p className="lp-explain">Free includes one baseline and one replaceable update. No card required. Selecting a paid plan records your interest. Paid features require separate activation.</p>
         </div>
       </section>
     </main>
