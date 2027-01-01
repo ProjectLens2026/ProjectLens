@@ -2,15 +2,16 @@
 
 import {useMemo,useState,useEffect} from 'react'
 import Link from 'next/link'
-import {ArrowUpRight,CalendarDays,BellRing,TriangleAlert,Flag,ListChecks,Unlink,Clock3,GitFork,ChevronRight,Layers} from 'lucide-react'
+import {ArrowUpRight,CalendarDays,BellRing,TriangleAlert,Flag,ListChecks,Unlink,Clock3,Layers} from 'lucide-react'
 import type {ScheduleVersion} from '@/lib/projectStore'
 import type {DashboardSource} from './ProjectTracker'
 import {scheduleDataDate,compareScheduleVersions} from '@/lib/versionBrowser'
 import {sourceDay} from '@/lib/sourceScheduleDate'
 import {displayDate as date,type TrackerRow} from '@/lib/projectTracker'
-import {ageLabel,byFloat,changeLabel,dashboardSections,dayOffset,eventIn,fmt,localDay,movement,rollup,type CompareKey,type DashboardList as Selection} from '@/lib/projectDashboard'
+import {ageLabel,changeLabel,dashboardSections,dashboardWindow,fmt,localDay,movement,rollup,type CompareKey,type DashboardList as Selection} from '@/lib/projectDashboard'
 import TrackerActivityPanel from './TrackerActivityPanel'
 import DashboardList from './DashboardList'
+import {CriticalEvents,SectionHealth} from './DashboardDaily'
 import TeamActions from './TeamActions'
 import {userSaveToday} from '@/lib/teamActions'
 import DashboardMilestoneAlerts from './DashboardMilestoneAlerts'
@@ -45,10 +46,9 @@ export default function ProjectDashboard(p:DashboardSource){
   const ref=reference||(base?'bl':prior?'ls':'bl'),compare=ref==='bl'?base:prior
   const ready=ref==='bl'?hasBaseline:hasPrevious
   const newest=project.versions.filter(v=>!v.archivedAt&&!v.deletedAt&&v.scheduleType!=='fragnet').sort(compareScheduleVersions)[0]
-  const start=period==='tomorrow'||period==='week'?dayOffset(today,1):period==='custom'&&custom?custom:today
-  const end=period==='week'?dayOffset(start,6):start
-  const when=period==='week'?'next 7 days':period==='tomorrow'?'tomorrow':period==='custom'?date(start):'today'
-  const caption=period==='week'?date(start)+' – '+date(end):readable(start)
+  const {start,end,days}=dashboardWindow(period,today,custom)
+  const when=days?'next '+days+' days':period==='tomorrow'?'tomorrow':period==='custom'?date(start):'today'
+  const caption=days?date(start)+' – '+date(end):readable(start)
   const index=useMemo(()=>dashboardSections(tree,rows),[tree,rows])
   const groups=useMemo(()=>Array.from(new Set([...plan.names,...rows.map(r=>r.phase)])),[rows,plan])
   const byId=useMemo(()=>new Map(rows.map(r=>[id(r),r])),[rows])
@@ -65,10 +65,10 @@ export default function ProjectDashboard(p:DashboardSource){
   const note=[project.name,'Selected schedule · '+title(version),'Baseline · '+title(base),'Previous · '+title(prior)]
   const info=summary.unknownFloat.length?' · '+fmt(summary.unknownFloat.length)+' without criticality data':''
   const tiles=[
-    {name:period==='week'?'Next 7 days':'Scheduled '+when,items:active,icon:CalendarDays,tone:'blue',hint:fmt(summary.starts.length)+' starts · '+fmt(summary.finishes.length)+' finishes',desc:'Open items spanning '+caption+'. Start and finish milestones count only on their event side.'},
-    {name:'Critical '+when,items:windowCritical,icon:BellRing,tone:'amber',hint:fmt(focus.length)+' start or finish',desc:rule.label+' · '+caption+info,unknown:noCriticalData},
+    {name:days?'Next '+days+' days':'Scheduled '+when,items:active,icon:CalendarDays,tone:'blue',hint:fmt(summary.starts.length)+' starts · '+fmt(summary.finishes.length)+' finishes',desc:'Open items spanning '+caption+'. Start and finish milestones count only on their event side.'},
+    {name:'Critical '+when,items:windowCritical,icon:BellRing,tone:'red',hint:fmt(focus.length)+' start or finish',desc:rule.label+' · '+caption+info,unknown:noCriticalData},
     {name:'Overall critical',items:critical,icon:TriangleAlert,tone:'red',hint:'of '+fmt(open.length)+' open activities',desc:rule.label+info,unknown:noCriticalData},
-    {name:'At-risk milestones',items:atRisk,icon:Flag,tone:'purple',hint:'Negative total float',desc:'Open milestones with negative float.'+(summary.riskUnknown.length?' Float unavailable for '+fmt(summary.riskUnknown.length)+'.':''),unknown:milestones.length>0&&milestones.length===summary.riskUnknown.length},
+    {name:'Negative-float milestones',items:atRisk,icon:Flag,tone:'red',hint:'of '+fmt(milestones.length)+' open milestones',desc:'Open milestones with negative float.'+(summary.riskUnknown.length?' Float unavailable for '+fmt(summary.riskUnknown.length)+'.':''),unknown:milestones.length>0&&milestones.length===summary.riskUnknown.length},
     {name:'Starts to verify',items:verify,icon:ListChecks,tone:'blue',hint:'All predecessors complete',desc:'Unstarted work with completed predecessors, excluding milestones. Verify progress, constraints and remaining holds.',unknown:!linked},
     {name:'Missing drivers',items:missing,icon:Unlink,tone:'teal',hint:'No predecessor links',desc:'Open activities with no predecessor links. An existing link alone does not prove that the predecessor drives the start.',unknown:!linked},
   ]
@@ -127,10 +127,10 @@ export default function ProjectDashboard(p:DashboardSource){
           <option value="">All groups</option>{groups.map(g=><option key={g}>{g}</option>)}</select></label>
         <select aria-label="Filter dashboard by section" value={section} onChange={e=>sectionTo(e.target.value)}>
           <option value="">All sections</option>{Array.from(index.labels,([k,name])=><option key={k} value={k}>{name}</option>)}</select>
-        <div className="pd-days">{[['today','Today'],['tomorrow','Tomorrow'],['week','Next 7 days']].map(([key,text])=>
+        <div className="pd-days">{[['today','Today'],['tomorrow','Tomorrow'],['week','Next 7 days'],['fortnight','Next 14 days'],['threeWeeks','Next 21 days']].map(([key,text])=>
           <button key={key} aria-pressed={period===key} onClick={()=>periodTo(key)}>{text}</button>)}
           <label title="Choose a day" className={period==='custom'?'selected':''}><CalendarDays size={16}/>
-            <input type="date" aria-label="Choose a forecast day" value={period==='custom'?custom:''} onChange={e=>{
+            <input type="date" aria-label="Choose a dashboard date" value={period==='custom'?custom:''} onChange={e=>{
               const v=sourceDay(e.target.value);if(v){pickDay(v);periodTo('custom')}
             }}/></label>
         </div>
@@ -145,46 +145,15 @@ export default function ProjectDashboard(p:DashboardSource){
     {!!summary.unresolved.length&&<button className="pd-link" onClick={()=>select('Unresolved predecessors',summary.unresolved,'A predecessor is outside the available activity records.')}>
       {fmt(summary.unresolved.length)} open items with unresolved predecessors {arrow}</button>}
     {overview}
-    <DashboardMilestoneAlerts scoped={scoped} rows={rows} today={today} project={project} base={base} prior={prior}
+    <DashboardMilestoneAlerts version={version} scoped={scoped} rows={rows} today={today} project={project} base={base} prior={prior}
       critical={rule.check} rule={rule.label} open={show} follow={goToAction} canEdit={p.canEdit}/>
     <TeamActions key={actionsView} project={project} rows={rows} userId={p.actor?.id} reveal={actionsView} onOpen={goToAction}/>
     <div className="pd-grid">
-      <section className="pd-panel">
-        <div className="pd-title"><h2>{period==='today'?'Today’s critical starts and finishes':'Critical starts and finishes'} <span className="pd-count">{fmt(focus.length)}</span></h2>
-          <button onClick={()=>select('Critical follow-ups',focus,caption)}>View all in tracker {arrow}</button></div>
-        <p>Critical activities scheduled to start or finish {period==='week'?'in this period':when}</p>
-        <div className="pd-sheet">
-          <div className="pd-job pd-columns"><span>Activity</span><span>Group</span><span>Event</span><span>Float</span><span>Path</span></div>
-          {focus.slice().sort(byFloat).slice(0,4).map(r=>{
-            const begins=eventIn(r.start,start,end),ends=eventIn(r.finish,start,end)
-            const event=r.milestone?'Milestone':r.delivery?'Delivery':begins&&ends?'Start & finish':ends?'Finish':'Start'
-            return <button className="pd-job" key={id(r)} onClick={()=>show(r)}>
-              <span title={r.t.task_name}><b>{r.t.task_name}</b><small>{r.t.task_code} · {index.labels.get(index.byId.get(id(r))!)}</small></span>
-              <span title={r.phase}>{r.phase}</span>
-              <span><i className={r.delivery?'delivery':ends?'finish':'start'}>{event}</i></span>
-              <span className={(r.tf??0)<0?'pd-danger':''}>{r.tf===null?'—':r.tf+' d'}</span>
-              <span><GitFork size={15}/> Trace</span>
-            </button>
-          })}
-          {!focus.length&&<div className="pd-quiet">{noCriticalData?'Criticality data unavailable.':'No critical starts or finishes in this period.'}
-            <button className="pd-link" onClick={()=>select('Open activities',open)}>See open work {arrow}</button></div>}
-        </div>
-      </section>
-      <section className="pd-panel">
-        <div className="pd-title"><h2>Critical by section</h2><Link href="/dashboard/tracker">Explore WBS {arrow}</Link></div>
-        <p>{rule.label}{info}</p>
-        <div className="pd-sheet">
-          <div className="pd-section pd-columns"><span>WBS section</span><span/><span>Overall</span><span>{period==='today'?'Today':'Period'}</span><span/></div>
-          <div className="pd-section-bars">{summary.groups.map(g=><div className="pd-section" key={g.id}>
-            <button onClick={()=>select(g.name,g.all,rule.label)} title={g.name}><span>{g.name}</span>
-              <span className="pd-rail"><i style={{width:(g.all.length/summary.groups[0].all.length*100)+'%'}}/></span>
-              <b>{fmt(g.all.length)}</b></button>
-            <button className={g.period.length?'pd-danger':''} onClick={()=>select(g.name,g.period,caption+' · '+rule.label)}
-              aria-label={g.name+' · '+g.period.length+' critical '+when}>{fmt(g.period.length)}<ChevronRight size={14}/></button>
-          </div>)}
-          {!summary.groups.length&&<div className="pd-quiet">{noCriticalData?'Criticality data unavailable.':'No open critical activities in this scope.'}</div>}</div>
-        </div>
-      </section>
+      <CriticalEvents key={[start,end,phase,section,version.id].join('|')} rows={focus} start={start} end={end}
+        today={period==='today'} caption={caption} source={label(version)} dd={dd} rule={rule.label}
+        unavailable={noCriticalData} select={select} open={show} follow={goToAction} canEdit={p.canEdit}/>
+      <SectionHealth key={project.id} projectId={project.id} rows={scoped} index={index} start={start} end={end}
+        today={period==='today'} caption={caption} select={select}/>
       <section className="pd-panel">
         <div className="pd-title"><h2>Schedule trend</h2><button onClick={()=>showHistory(true)}>Changes by submission {arrow}</button></div>
         <div className="pd-ref" data-navigation-controls>
@@ -205,7 +174,7 @@ export default function ProjectDashboard(p:DashboardSource){
             <Link className="pd-link" href="/dashboard/schedules">Versions &amp; uploads {arrow}</Link></div>}
       </section>
       <section className="pd-panel">
-        <div className="pd-title"><h2>{period==='week'?'Seven-day lookahead':'Next 7 days'}</h2><button onClick={()=>select('Upcoming work',Array.from(new Set(upcoming)),date(next[0].date)+' – '+date(next[6].date))}>View lookahead {arrow}</button></div>
+        <div className="pd-title"><h2>{days?'Seven-day lookahead':'Next 7 days'}</h2><button onClick={()=>select('Upcoming work',Array.from(new Set(upcoming)),date(next[0].date)+' – '+date(next[6].date))}>View lookahead {arrow}</button></div>
         <p>{date(next[0].date)} – {date(next[6].date)} · Scheduled starts and finishes</p>
         <LookaheadBars days={next} onDay={look}/>
         <div className="pd-moves">{busiest.finishes>0?<button onClick={()=>select('Critical finishes',busiest.criticalEnds,date(busiest.date))}>

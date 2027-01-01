@@ -88,7 +88,7 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
   const busy=useRef(false), trendExport=useRef<HTMLButtonElement>(null)
   const choice=temporary||settings
   const hasGroups=reg.phases.some(k=>k!=='Project')
-  const {selected,columns}=useMemo(()=>resolveSelection(reg,
+  const {selected,columns,eventKeys}=useMemo(()=>resolveSelection(reg,
     !hasGroups&&!choice.columns&&!choice.eventKeys?{columns:reg.families}:choice),[reg,choice,hasGroups])
   const title=project.projectId||project.name, dd=scheduleDataDate(version)
   const versionLabel=labelFor(version)
@@ -150,7 +150,8 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
     const next={...settings,groups}
     if(await write(next)){
       const moved=register(rows,next).all.find(m=>m.key===detail)
-      if(moved&&!choice.eventKeys&&!columns.includes(moved.type))pick({columns:[moved.type,...columns]})
+      if(eventKeys&&!choice.eventKeys)pick({eventKeys})
+      else if(moved&&!eventKeys&&!columns.includes(moved.type))pick({columns:[moved.type,...columns]})
       reset();close()
     }
   }
@@ -253,9 +254,9 @@ export default function MilestoneVariance({project,version,versionKey,base,appro
       </>}
     </section>
     {trend&&<MilestoneTrend key={base?.id||'default'} project={project} version={version} base={base}
-      focusKey={trendFocus} selected={selected} exact={!!choice.eventKeys} exportRef={trendExport} onReady={setTrendReady} onDownload={download}/>}
+      focusKey={trendFocus} selected={selected} exact={!!eventKeys} exportRef={trendExport} onReady={setTrendReady} onDownload={download}/>}
     {!trend&&<div className="bottomline">Variance = baseline date − P6 date in calendar days. Negative values mean later dates.<span>{title} · {date(dd)}</span></div>}
-    {modal==='columns'&&<Choose reg={reg} columns={columns} selected={selected} eventKeys={choice.eventKeys} canEdit={canEdit} saving={saving} error={error} close={close}
+    {modal==='columns'&&<Choose reg={reg} columns={columns} selected={selected} eventKeys={eventKeys} canEdit={canEdit} saving={saving} error={error} close={close}
       apply={async(next,persist)=>{
         if(persist){
           const updated={...settings}

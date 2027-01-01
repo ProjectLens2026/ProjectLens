@@ -14,6 +14,8 @@ import ProjectDashboard from '@/components/ProjectDashboard'
 import TeamActions from '@/components/TeamActions'
 import '../tracker/project-tracker.css'
 import './dashboard.css'
+import './alerts.css'
+import './daily.css'
 
 export default function ProjectOverviewPage(){
   const {ready,project,version:selected}=useProjectWorkspace()

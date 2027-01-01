@@ -2,7 +2,7 @@ const fs=require('node:fs'),ts=require('typescript'),assert=require('node:assert
 require.extensions['.ts']=(mod,p)=>mod._compile(ts.transpileModule(fs.readFileSync(p,'utf8'),{
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}
 }).outputText,p)
-const {rollup,criticalRule,dayOffset,movement,dashboardSections,ageLabel}=require('../src/lib/projectDashboard')
+const {rollup,criticalRule,dayOffset,movement,dashboardSections,ageLabel,dashboardWindow,sectionHealth}=require('../src/lib/projectDashboard')
 const {buildTracker,referenceData,trackerTasks}=require('../src/lib/projectTracker')
 const {detectPhases}=require('../src/lib/trackerPhase')
 const {wbsTree}=require('../src/lib/trackerWbs')
@@ -54,9 +54,49 @@ assert.equal(movement(rows,'ls').matches.length,0)
 assert.equal(rows.filter(criticalRule({projectSettings:{critical_path_type:'CT_LongestPath'}}).check).length,1)
 assert.equal(rows.filter(criticalRule({projectSettings:{critical_drtn_hr_cnt:'10'}}).check).length,4)
 assert.equal(rollup(rows,index,{},'2028-02-27','2028-02-27').relationships,false)
+const now='2028-02-29'
+for(const [period,start,end,days] of [
+ ['today',now,now,0],['tomorrow','2028-03-01','2028-03-01',0],['custom','2028-04-03','2028-04-03',0],
+ ['week',now,'2028-03-07',7],['fortnight',now,'2028-03-14',14],['threeWeeks',now,'2028-03-21',21]
+])assert.deepEqual(dashboardWindow(period,now,'2028-04-03'),{start,end,days})
+const specimen=board({...a,traceTasks:{...a.traceTasks,
+  z:t('z',{total_float_hr_cnt:'50'}), y:t('y',{total_float_hr_cnt:'50.01'}),
+  h:t('h',{total_float_hr_cnt:'0.001'}), f:t('f',{total_float_hr_cnt:'not a float'}),
+  s:t('s',{early_start_date:'2028-02-20',early_end_date:'2028-03-03'}),
+  l:t('l',{early_start_date:'',early_end_date:''}),
+  g:t('g',{total_float_hr_cnt:'250',wbs_path:['Rail expansion','Zone 4']}),
+  x:t('x',{status_code:'TK_Complete',wbs_path:['Rail expansion','Closed']})
+}})
+const groups=sectionHealth(specimen.rows,specimen.index,now,now)
+const codes=rs=>rs.map(r=>r.code).sort()
+assert.deepEqual(codes(groups.flatMap(g=>g.critical)),['A','B','C','L','S'])
+assert.deepEqual(codes(groups.flatMap(g=>g.period)),['A','B','C','S'])
+assert.deepEqual(codes(groups.flatMap(g=>g.near)),['E','H','Z'])
+assert.deepEqual(codes(groups.flatMap(g=>g.noncritical)),['G','Y'])
+assert.deepEqual(codes(groups.flatMap(g=>g.unknown)),['D','F'])
+assert.deepEqual(codes(rollup(specimen.rows,specimen.index,a,now,now).focus),['A','B','C'])
+assert.ok(groups.some(g=>!g.critical.length&&g.open.length))
+assert.deepEqual(codes(sectionHealth(specimen.rows,specimen.index,now,now,10).flatMap(g=>g.near)),['E','H','Y','Z'])
+assert.equal(sectionHealth([],index,now,now).length,0)
+function reconcile(groups,list){
+  assert.deepEqual(codes(groups.flatMap(g=>g.open)),codes(list.filter(r=>!r.complete)))
+  for(const g of groups){
+    assert.ok(g.open.length)
+    assert.deepEqual(codes(g.open),codes([...g.critical,...g.near,...g.noncritical,...g.unknown]))
+    assert.ok(g.period.every(r=>g.critical.includes(r)))
+  }
+}
+reconcile(groups,specimen.rows)
 for(const file of process.argv.slice(2)){
  const data=analyzeXER(parseXER(fs.readFileSync(file,'latin1'))),info=board(data)
  const s=rollup(info.rows,info.index,data,data.dataDate.slice(0,10),data.dataDate.slice(0,10))
+ const health=sectionHealth(info.rows,info.index,'2026-12-31','2026-12-31')
+ reconcile(health,info.rows)
+ const daily=rollup(info.rows,info.index,data,'2026-12-31','2026-12-31')
+ if(daily.rule.label==='Open activities with zero or negative total float'){
+    assert.deepEqual(codes(health.flatMap(g=>g.critical)),codes(daily.critical))
+    assert.deepEqual(codes(health.flatMap(g=>g.period)),codes(daily.windowCritical))
+ }
  assert.ok(info.rows.length>0)
  assert.equal(s.groups.reduce((n,g)=>n+g.all.length,0),s.critical.length)
  assert.equal(s.groups.reduce((n,g)=>n+g.period.length,0),s.windowCritical.length)

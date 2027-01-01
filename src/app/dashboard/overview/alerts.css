@@ -1,0 +1,20 @@
+/* Keep each role, revision and data date together even for long submission IDs. */
+.pd-root .ma-card .ma-scroll th,
+.pd-root .ma-card .ma-driver,
+.ma-card .ma-scroll button.ta-activity,
+.ma-card .ma-scroll td[data-field]::before,
+.ma-card .ta-footer span{white-space:normal;overflow-wrap:anywhere}
+.ma-card .ma-scroll th small{font-weight:500;line-height:1.25}
+.ma-card .ma-driver small strong{background:#ffeaed}
+.ma-card .ma-scroll{max-height:232px}
+.ma-card .ma-scroll[data-expanded=true]{max-height:68dvh}
+@container milestonealerts (min-width:831px) {
+  .pd-root .ma-card .ma-scroll td:nth-child(2){width:15%}
+  .pd-root .ma-card .ma-scroll[data-mode=risk] .ma-driver{width:33%}
+  .pd-root .ma-card .ma-scroll:is([data-mode=later],[data-mode=all]) :is(td,th):first-child{width:24%}
+  .pd-root .ma-card .ma-scroll:is([data-mode=later],[data-mode=all]) :is(td,th){padding-inline:8px}
+}
+@container milestonealerts (max-width:830px) {
+  .ma-card .ma-scroll[data-expanded=false]{max-height:345px}
+  .ma-card .ma-scroll td[data-field]{min-width:0;max-width:100%}
+}

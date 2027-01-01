@@ -48,11 +48,49 @@ export type SectionIndex=ReturnType<typeof dashboardSections>
 export const byFloat=(a:TrackerRow,b:TrackerRow)=>(a.tf??Infinity)-(b.tf??Infinity)||a.code.localeCompare(b.code)
 const byEvent=(a:TrackerRow,b:TrackerRow)=>(a.event||'9999').localeCompare(b.event||'9999')||byFloat(a,b)
 export const eventIn=(value:string,start:string,end:string)=>!!value&&value>=start&&value<=end
+export function dashboardWindow(period:string,today:string,custom:string) {
+  const days=period==='week'?7:period==='fortnight'?14:period==='threeWeeks'?21:0
+  const start=period==='tomorrow'?dayOffset(today,1):period==='custom'&&custom?custom:today
+  return {start,end:days?dayOffset(start,days):start,days}
+}
+const spans=(r:TrackerRow,start:string,end:string)=>
+  (r.start||r.finish)<=end && (r.finish||r.start)>=start
+
+// Same initial tolerance as the multiple float paths view. Use unrounded hours
+// so a short positive float does not get rounded to zero and flagged critical.
+export const defaultNearDays=5
+type SectionHealth={
+  id:string; name:string; open:TrackerRow[]; critical:TrackerRow[]; near:TrackerRow[]
+  noncritical:TrackerRow[]; unknown:TrackerRow[]; period:TrackerRow[]
+}
+export function sectionHealth(rows:TrackerRow[],index:SectionIndex,start:string,end:string,limit=defaultNearDays) {
+  const groups=new Map<string,SectionHealth>()
+  for(const row of rows){
+    if(row.complete)continue
+    const id=index.byId.get(row.t.task_id)??'@none'
+    let group=groups.get(id)
+    if(!group){
+      group={id,name:index.labels.get(id)||'Unassigned WBS',open:[],critical:[],near:[],noncritical:[],unknown:[],period:[]}
+      groups.set(id,group)
+    }
+    group.open.push(row)
+    const raw=String(row.t.total_float_hr_cnt??'').trim()
+    const hours=raw?Number(raw):NaN
+    if(!Number.isFinite(hours)||row.tf===null)group.unknown.push(row)
+    else if(hours<=0){
+      group.critical.push(row)
+      if(spans(row,start,end))group.period.push(row)
+    }else if(hours<=limit*row.dayHours)group.near.push(row)
+    else group.noncritical.push(row)
+  }
+  return Array.from(groups.values()).sort((a,b)=>b.critical.length-a.critical.length||
+    b.open.length-a.open.length||a.name.localeCompare(b.name))
+}
 export function rollup(rows:TrackerRow[],index:SectionIndex,a:XERAnalysis,start:string,end:string){
   const rule=criticalRule(a)
   const open=rows.filter(r=>!r.complete),completed=rows.filter(r=>r.complete)
   // Activity spans include intervening dates, with one dated event for one-sided milestones.
-  const active=open.filter(r=>(r.start||r.finish)<=end&&(r.finish||r.start)>=start)
+  const active=open.filter(r=>spans(r,start,end))
   const starts=active.filter(r=>eventIn(r.start,start,end))
   const finishes=active.filter(r=>eventIn(r.finish,start,end))
   const critical=open.filter(rule.check),windowCritical=active.filter(rule.check)

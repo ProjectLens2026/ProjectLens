@@ -1,0 +1,82 @@
+/* Daily cards use local container widths so they also fit a split screen. */
+.pd-root .dd-events,.pd-root .dd-health{container:daily / inline-size;padding-bottom:12px}
+.dd-events .pd-count{background:#ffe6e9;color:#b3293a}
+.dd-source{overflow-wrap:anywhere}
+.dd-source strong{color:#284560}
+.dd-context,.dd-legend,.dd-note{font-size:12px;line-height:1.4;color:var(--pd-mute)}
+.dd-context,.dd-legend{display:flex;align-items:center;margin:6px 0 10px;min-height:25px}
+.dd-note{margin:7px 0 0}
+.dd-scroll{max-height:360px;overflow:auto;scroll-padding-top:45px}
+.pd-root .dd-scroll table{table-layout:fixed;font-size:12.5px}
+.dd-scroll :is(th,td){text-align:center;padding:7px 3px;line-height:1.35}
+.dd-scroll :is(th,td):first-child{text-align:left;padding-inline:7px}
+.dd-scroll thead th{height:40px;background:#f1f5fa;color:#44607a;white-space:normal;font-size:12px;padding-block:4px}
+.dd-scroll tbody th{position:static;background:transparent}
+.dd-scroll button,.dd-more{font-size:inherit;color:#1557aa;font-weight:650;line-height:1.4;min-height:26px}
+.dd-scroll button:hover,.dd-more:hover{text-decoration:underline}
+.dd-scroll button:focus-visible{outline-offset:-2px}
+.dd-events th:nth-child(2),.dd-events th:nth-child(3){width:82px}
+.dd-events th:nth-child(4){width:68px}
+.dd-events th:nth-child(5){width:60px}
+.dd-events th:nth-child(6){width:80px}
+.dd-events td:first-child button,.dd-events td small,.dd-health .dd-name{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:20px}
+.dd-events td small{color:#526983;font-size:11.75px;margin-top:1px;min-height:17px}
+.dd-events td:nth-child(5) button{display:inline-flex;align-items:center;gap:4px}
+.dd-events .dd-hit{border-radius:5px;padding:4px;background:#ffeaec;color:#ab1d32;font-weight:700}
+.dd-events .dd-action{font-size:12px;border:1px solid #ccdbec;background:#f6faff;min-width:65px;border-radius:5px}
+.dd-events .dd-action:hover{background:#e4effe}
+.dd-events .dd-more{font-size:12.5px;display:block;margin:7px auto 0}
+.dd-health .dd-critical,.dd-health .dd-subset,.dd-events .dd-float{--marker:#d93d4d;color:#b5263b;font-weight:650}
+.dd-health .dd-near{--marker:#ef9a26;color:#904b04}
+.dd-health .dd-noncritical{--marker:#11916d;color:#057154}
+.dd-health .dd-unknown{--marker:#98a7b9;color:#4f647d}
+.dd-legend{flex-wrap:wrap;gap:4px 14px;font-weight:600}
+.dd-legend>*{display:inline-flex;gap:5px;align-items:center}
+.dd-legend>*::before{content:"";background:var(--marker);border-radius:3px;width:10px;height:10px}
+.dd-legend select{min-height:26px;padding:0 2px 0 5px;border:1px solid #cfdae8;background:white;border-radius:5px;font-size:12px;cursor:pointer}
+.dd-health .dd-scroll thead th{overflow-wrap:normal}
+.dd-health th:nth-child(2){width:54px}
+.dd-health th:nth-child(3){width:60px}
+.dd-health th:nth-child(4),.dd-health th:last-child{width:65px}
+.dd-health th:nth-child(5){width:76px}
+.dd-health th:nth-child(6):not(:last-child){width:83px}
+.dd-health .dd-scroll tbody th{padding-block:2px}
+.dd-health .dd-scroll tbody td{padding-block:4px}
+.dd-health .dd-name{font-size:12px;color:#28445e}
+.dd-health td button{width:100%;color:inherit;font-size:13px}
+.dd-health .dd-subset{border-left:1px solid var(--pd-line);background:#fff8f9}
+.dd-health .dd-bar{display:flex;align-items:center;width:100%}
+.dd-health .dd-bar button{background:var(--marker);height:9px;min-height:0;display:block;border:0;flex:none;padding:0;margin:2px 0 3px}
+.dd-health .dd-bar button:first-child{border-radius:3px 0 0 3px}
+.dd-health .dd-bar button:last-child{border-radius:0 3px 3px 0}
+.dd-health .dd-bar button:only-child{border-radius:3px}
+.dd-health .dd-bar button:is(:hover,:focus-visible){filter:brightness(.8);box-shadow:0 0 0 2px var(--marker)}
+@container dash (max-width:1310px){
+  .dd-events,.dd-health{grid-column:1/-1}
+}
+@container dash (max-width:550px){
+  .pd-top .pd-days{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+  .pd-top .pd-days label{justify-content:center}
+  .pd-top .pd-days>*:nth-child(n+4){border-top:1px solid #d5dfed}
+  .pd-top .pd-days>*:nth-child(4){border-left:none!important}
+  .pd-top .pd-days button{padding-inline:3px}
+}
+@container daily (max-width:570px){
+  .pd-root .dd-scroll table,.dd-scroll tbody{display:block;width:100%}
+  .dd-scroll{max-height:480px;scroll-padding-top:0}
+  .dd-scroll thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  .dd-scroll tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;padding:7px 0;border-top:1px solid var(--pd-line);row-gap:4px}
+  .dd-scroll tbody :is(td,th),.dd-scroll tbody :is(td,th):first-child{display:block;width:auto;padding:2px;border:none;font-size:12px}
+  .dd-scroll tbody tr>:first-child{grid-column:1/-1}
+  .dd-scroll [data-label]::before{content:attr(data-label);display:block;color:#4c6179;font-weight:550;white-space:normal;font-size:11px;margin-bottom:4px}
+  .dd-events td:first-child button,.dd-health .dd-name,.dd-events td small{white-space:normal;overflow-wrap:anywhere}
+  .dd-events td:nth-child(5){grid-column:1/3;text-align:left}
+  .dd-events td:nth-child(5) button,.dd-events .dd-action{min-height:31px}
+  .dd-events td:nth-child(5) button::after{content:'path'}
+  .dd-health tbody tr{grid-template-columns:repeat(5,minmax(0,1fr));align-items:end}
+  .dd-health tbody tr:has(td.dd-unknown){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dd-health td[data-label]::before{margin-bottom:0;overflow-wrap:anywhere}
+  .dd-health td button{min-height:30px}
+  .dd-health .dd-bar button{height:13px}
+}
+@media print{.dd-scroll{max-height:none;overflow:visible}.dd-health .dd-bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

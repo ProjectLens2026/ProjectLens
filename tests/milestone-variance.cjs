@@ -97,6 +97,50 @@ assert.deepEqual(legacy.columns,['Power','Access'])
 assert.deepEqual(legacy.selected.map(m=>m.id).sort(),['P10-0','P10-1','P2-0','P2-1'],
   'Existing type selections still include all matching phases')
 
+// P6 often repeats a phase at a title boundary without any separator.
+const phaseTask=(n,name,code='G-'+n)=>task(code,code,name,'TT_FinMile',{
+  wbs_path:['Harbour improvements','Milestones','Phase '+n+' milestones']
+})
+const phaseRows=varianceRows(analysis(
+  phaseTask(2,'Phase 2 Permit granted'),
+  phaseTask(3,'Phase 03 Permit granted'),
+  phaseTask(4,'Permit granted Phase 4'),
+  phaseTask(10,'Phase 10 Permit granted'),
+  phaseTask(2,'Phase 2 Site access','G-2A'),
+  phaseTask(3,'Phase 3 Site access','G-3A')
+))
+const phased=register(phaseRows)
+assert.equal(phased.groups.size,2)
+assert.deepEqual(resolveSelection(phased,{columns:['Permit granted']}).selected.map(m=>m.phase),
+  ['Phase 2','Phase 3','Phase 4','Phase 10'])
+assert.equal(event(phased,'G-3').name,'Phase 03 Permit granted','Raw P6 name is unchanged')
+const original={columns:['Phase 03 Permit granted','Phase 2 Site access','Permit granted Phase 4']}
+const converted=resolveSelection(phased,original,false)
+assert.deepEqual(converted.selected.map(m=>m.id),['G-2A','G-3','G-4'])
+assert.deepEqual(converted.columns,['Site access','Permit granted'])
+assert.deepEqual(resolveSelection(phased,{eventKeys:converted.eventKeys}).selected,converted.selected)
+assert.equal(original.eventKeys,undefined,'A view must not change saved project settings')
+assert.deepEqual(resolveSelection(phased,{columns:['Phase 20 Permit granted']}).selected,[],
+  'A phase missing from this submission must not fall back to other phases')
+assert.deepEqual(resolveSelection(phased,{}).columns,phased.suggested)
+assert.deepEqual(resolveSelection(phased,{columns:['Missing']},false).selected,[])
+assert.deepEqual(resolveSelection(phased,{},false).selected,[])
+assert.deepEqual(resolveSelection(phased,{...original,eventKeys:[]},false).selected,[])
+const renamed=register(phaseRows,{groups:{'G-3':{phase:'Phase 3',type:'Phase 3 My own title'}}})
+assert.equal(event(renamed,'G-3').type,'Phase 3 My own title','Keep explicit display choices')
+const duplicateRows=varianceRows(analysis(phaseTask(2,'Phase 2 Access'),phaseTask(2,'Access','G-2B')))
+const sameCell=register(duplicateRows)
+assert.equal(sameCell.groups.size,2,'Equal normalized names in the same phase cannot overwrite each other')
+assert.deepEqual(resolveSelection(sameCell,{columns:['Phase 2 Access']}).selected.map(m=>m.id),['G-2'])
+const unphased=varianceRows(analysis(task('701','U-1','Project launch','TT_Mile',{wbs_path:['Contracts']})))
+assert.equal(event(register(unphased),'U-1').type,'Project launch')
+assert.deepEqual(register(unphased).phases,['Project'])
+const manual={...phaseRows[0],phase:'Phase 2'}
+for(const label of ['Phase 20 Sign-off','Phase 2B Sign-off','Confirm Phase 2 sign-off','Phase 2']){
+  const view=register([{...manual,t:{...manual.t,task_name:label}}])
+  assert.equal(view.all[0].type,label,'Only complete phase prefixes or suffixes are stripped')
+}
+
 const saved = {groups:{'P-1':{phase:'Custom section',type:'Ready for occupancy'}}}
 const customized = register(rows,saved)
 assert.equal(event(customized,'P-1').phase,'Custom section')
