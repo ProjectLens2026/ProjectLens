@@ -73,10 +73,10 @@ export default function EntryForm({start=false, ready, reason, plan='free'}:Entr
   return <main className="lp lp-entry">
     <div className="lp-entry-top"><PublicBrand /></div>
     <section aria-labelledby="entry-title">
-      <h1 id="entry-title">{closed ? 'Signup is temporarily unavailable' : start ? 'Start one project free' : 'Sign in to CPMreview'}</h1>
+      <h1 id="entry-title">{closed ? 'Explore a sample project' : start ? 'Start one project free' : 'Sign in to CPMreview'}</h1>
       {closed ? <>
-        <p>Try again shortly or explore the sample project. Existing users can still sign in.</p>
-        <a href={signupHref(interest)} className="lp-btn">Check again <ArrowRight size={17}/></a>
+        <p>New registrations are paused. You can still review a sample schedule, see milestone delays and check upcoming work without an account.</p>
+        <a href="/sample" className="lp-btn">Open sample project <ArrowRight size={17}/></a>
       </> : <>
         <p className="lp-entry-intro">{start ? 'Save a baseline and your latest update. Verify your email to open your free dashboard.' :
           interest === 'free' ? 'Open your project or company workspace.' : 'Sign in to ask about ' + (interest === 'pro'?'Pro':'Company') + ' for your existing account.'}</p>
@@ -115,6 +115,7 @@ export default function EntryForm({start=false, ready, reason, plan='free'}:Entr
         {start?<>Already registered? <a href={login}>Sign in</a></>:<>New to CPMreview? <a href={signupHref(interest)}>{ready?'Start free':'Check signup availability'}</a></>}
       </div>
     </section>
-    <a className="lp-entry-sample" href="/sample">Explore sample project <ArrowRight size={16}/></a>
+    {closed?<a className="lp-entry-sample" href={signupHref(interest)}>Check again for signup access</a>:
+      <a className="lp-entry-sample" href="/sample">Explore sample project <ArrowRight size={16}/></a>}
   </main>
 }

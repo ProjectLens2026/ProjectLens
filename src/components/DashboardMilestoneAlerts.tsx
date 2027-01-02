@@ -2,7 +2,8 @@
 
 import {useMemo,useState} from 'react'
 import Link from 'next/link'
-import {printProjectSheet} from '@/lib/printProjectSheet'
+import {openReport} from '@/components/ReportPrint'
+import {milestoneAlertReport,reportDate,type AlertSelection} from '@/lib/dashboardPrint'
 import {BellRing,ArrowUpRight,ChevronDown,Printer} from 'lucide-react'
 import type {Project,ScheduleVersion} from '@/lib/projectStore'
 import {displayDate as date,type TrackerRow} from '@/lib/projectTracker'
@@ -31,7 +32,7 @@ function RefDate({value,delta,title,passed}:{value:string;delta:number|null;titl
     <small className={delta===null?'':delta<0?'ma-bad':delta>0?'ma-good':''}>{changeLabel(delta)}</small>
     {passed&&<small className="ma-bad">Contract date passed</small>}</>:'—'}</td>
 }
-export default function DashboardMilestoneAlerts({project,scoped,rows,today,version,base,prior,critical,rule,canEdit,open,follow}:Props) {
+export function useDashboardMilestoneAlerts({project,scoped,rows,today,version,base,prior,critical,rule,canEdit,open,follow}:Props) {
   const [only,limit]=useState(''),[mode,select]=useState('soon')
   const [windowDays,span]=useState<7|14|21>(21)
   const [more,expand]=useState(false)
@@ -79,27 +80,39 @@ export default function DashboardMilestoneAlerts({project,scoped,rows,today,vers
     mode==='past'?'Open before '+date(today)+' in the selected schedule':
     risk?'Past-due work or critical starts and finishes through '+date(end)+'. Verify potential paths.':
     moved?'Change from each reference to the selected schedule in calendar days.':'Open milestones in the selected schedule.'
-  function printAlerts(){
+  // Both print routes use this same filtered and sorted set, independent of
+  // the on-screen scroll position and collapsed rows.
+  function printData():AlertSelection{
     const label=buckets.find(b=>b.id===mode)?.label||''
     const filter=sources.find(s=>s[0]===compare)?.[1]
     const priorityLabel=priority==='chosen'?'Saved selection':priority==='critical'?'Critical':priority==='mapped'?'Contract':'All milestones'
-    const relative=(role:string,value:string,delta:number|null)=>role+' '+(value?date(value)+' · '+changeLabel(delta):'—')
-    printProjectSheet({project:project.projectId||project.name,title:'Milestone alerts',
-      context:[current.label,baseline&&baseline.label,previous&&previous.label,caption,[priorityLabel,filter&&'Compared with '+filter].filter(Boolean).join(' · ')].filter((s):s is string=>!!s),
-      sections:[{heading:label+' · '+fmt(visible.length),entries:visible.map(m=>{
+    const relative=(role:string,value:string,delta:number|null)=>role+' '+(value?reportDate(value)+' · '+changeLabel(delta):'—')
+    return {
+      label,caption:caption.replace(date(today),reportDate(today)).replace(date(end),reportDate(end)),
+      priority:[priorityLabel,filter&&'Compared with '+filter].filter(Boolean).join(' · '),
+      references:[baseline&&base&&['Baseline',base.versionLabel||base.fileName||base.id,reportDate(scheduleDataDate(base))].join(' · '),
+        previous&&prior&&['Previous update',prior.versionLabel||prior.fileName||prior.id,reportDate(scheduleDataDate(prior))].join(' · ')].filter((s):s is string=>!!s),
+      items:visible.map(m=>{
         const r=m.row,driver=risk?riskFor(m):undefined
         return {
-          title:[r.code,r.t.task_name,r.phase].filter(Boolean).join(' · '),
-          meta:[date(m.current),alertReason(m,today),m.critical&&'Critical',r.action?.state].filter(Boolean).join(' · '),
-          text:[baseline&&relative('Baseline',m.baseline,m.deltaBaseline),
+          code:r.code,name:r.t.task_name,group:r.phase,date:m.current,timing:alertReason(m,today),
+          critical:m.critical,overdue:m.pastDue,action:r.action?.state,
+          evidence:[baseline&&relative('Baseline',m.baseline,m.deltaBaseline),
             previous&&relative('Previous update',m.previous,m.deltaPrevious),
             showRefs&&contract&&relative('Contract',m.contract,m.deltaContract),
-            driver&&[driver.confirmed?'Driving path':'Potential path',driver.row.code,driver.row.t.task_name,driver.event,date(driver.date)].join(' · ')
-          ].filter(Boolean).join('\n')
+            driver&&[driver.confirmed?'Driving path':'Potential path',driver.row.code,driver.row.t.task_name,driver.event,reportDate(driver.date)].join(' · ')
+          ].filter((s):s is string=>!!s)
         }
-      }),empty:'No matching milestones.'}]})
+      })
+    }
   }
-  return <section id="milestone-alerts" className="ma-card"  aria-label="Milestone alerts" data-navigation-controls>
+  function printAlerts(){
+    openReport(milestoneAlertReport({
+      project:project.projectId||project.name,version:version.versionLabel||version.fileName||version.id,
+      dataDate:reportDate(scheduleDataDate(version)),subtitle:reportDate(today)+' · '+rule
+    },printData()))
+  }
+  const panel=<section id="milestone-alerts" className="ma-card"  aria-label="Milestone alerts" data-navigation-controls>
     <div className="ta-bar">
       <h2><BellRing size={18} aria-hidden/>Milestone alerts</h2>
       <div className="ta-tabs">{buckets.map(b=><button key={b.id} aria-pressed={mode===b.id} onClick={()=>{select(b.id);setVersus('')}}>
@@ -166,4 +179,5 @@ export default function DashboardMilestoneAlerts({project,scoped,rows,today,vers
       {visible.length>3&&<button onClick={()=>expand(v=>!v)} aria-expanded={more}>{more?'Compact view':'Expand list'} <ChevronDown size={13}/></button>}
     </div>
   </section>
+  return {panel,printData}
 }

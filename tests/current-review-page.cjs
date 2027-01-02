@@ -11,9 +11,14 @@ const jsx = read('src/components/ScheduleCheck.tsx')
 const compiled = ts.transpileModule(jsx,{reportDiagnostics:true,compilerOptions:{
   target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}})
 assert.deepEqual(compiled.diagnostics,[])
+const docModule = {}
+vm.runInNewContext(ts.transpileModule(read('src/lib/recommendationPrint.ts'),{compilerOptions:{
+  target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText,{exports:docModule})
 const code = {}
 vm.runInNewContext(compiled.outputText,{exports:code, require(id) {
   if(['react','react/jsx-runtime','lucide-react'].includes(id)) return require(id)
+  if(id==='./ReportPrint') return {NativeReport:({document})=>{assert.equal(document.title,'Schedule check summary');return null}}
+  if(id==='@/lib/recommendationPrint') return docModule
   if(id==='next/link'||id.startsWith('./')||id.startsWith('@/lib')) return {}
   throw Error(id)
 }})
@@ -24,7 +29,7 @@ const props={rows:[row],tasks:new Map([['1',{early_start_date:'2027-01-04'}]]),r
   a:{traceRelationships:[{}]},metrics:[],base:true,title:'Tower · Update · 2026-12-18'}
 for (const report of [true,false]) {
   const text=render(React.createElement(code.AdviceView,{...props,report}))
-  for(const value of ['Print / Save PDF','Install supports','Site release','2027-01-04','CPMreview recommends',row.evidence,row.why,row.suggestion]){
+  for(const value of ['Print / Save PDF','Install supports','Site release','2027-01-04','CPMreview recommends','Finding details',row.evidence,row.why,row.suggestion]){
     assert.ok(text.includes(value),value)
   }
   assert.doesNotMatch(text,/register|comment|reject|approval|approve|<textarea/i)

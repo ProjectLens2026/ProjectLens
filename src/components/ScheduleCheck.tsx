@@ -9,7 +9,8 @@ import {activityAdvice} from '@/lib/advisoryActivities'
 import {sequenceAdvice} from '@/lib/advisorySequence'
 import {advisoryMetrics} from '@/lib/advisoryMetrics'
 import type {Advice,Metric} from '@/lib/advisoryTypes'
-import {printReport} from '@/lib/printReport'
+import {NativeReport,openReport} from './ReportPrint'
+import {recommendationDocument} from '@/lib/recommendationPrint'
 import './schedule-check.css'
 
 const labels = {
@@ -20,6 +21,12 @@ const icons={all:ListChecks,logic:GitPullRequest,sequence:Workflow,progress:Chec
 type Group=keyof typeof labels
 const count=(n:number)=>n.toLocaleString('en-US')
 const name=(s:ScheduleVersion)=>[s.versionLabel||s.fileName||s.id,scheduleDataDate(s)||'Undated'].join(' · ')
+const comparisonName=(s:ScheduleVersion)=>{
+ const date=scheduleDataDate(s)
+ const dateLabel=date&&/^\d{4}-\d\d-\d\d$/.test(date)?
+   new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'}).format(new Date(date+'T00:00:00Z')):'Undated'
+ return [s.versionLabel||s.fileName||s.id,dateLabel].join(' · ')
+}
 const txt=(v:unknown)=>v==null?'':String(v)
 function indexOfTasks(a:any):Map<string,any>{
  const table=new Map<string,any>()
@@ -83,10 +90,11 @@ function Review({project,version,report}:{project:any;version:ScheduleVersion;re
    <option value="">This schedule only</option>{versions.map(v=><option key={v.id} value={v.id}>{name(v)} · {v.scheduleType||v.fileName}</option>)}</select></label>
    <span>{result?count(result.tasks.size)+' activities　·　':''}Read-only recommendations</span></div>
   {failed?<div role="alert">{failed} <button onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:loading||!data?<p>Reading schedule activities…</p>:!result?<p role="alert">No usable activity details were found. Check the source file or try another version.</p>:
-  <AdviceView key={key} {...result} report={report} title={reportName+' · '+name(data.current)} reference={data.other?name(data.other):''}/>}
+  <AdviceView key={key} {...result} report={report} title={reportName+' · '+name(data.current)} reference={data.other?comparisonName(data.other):''}
+    project={reportName} version={data.current.versionLabel||data.current.fileName||data.current.id} dataDate={scheduleDataDate(data.current)}/>}
  </div></main>
 }
-export function AdviceView({rows,metrics,tasks,report,title,reference,a,base}:{rows:Advice[];metrics:Metric[];tasks:Map<string,any>;report:boolean;title:string;reference:string;a:any;base:boolean}){
+export function AdviceView({rows,metrics,tasks,report,title,reference,a,base,project,version,dataDate}:{project?:string;version?:string;dataDate?:string;rows:Advice[];metrics:Metric[];tasks:Map<string,any>;report:boolean;title:string;reference:string;a:any;base:boolean}){
  const [view,setView]=useState<'advice'|'dcma'|'report'>(report?'report':'advice')
  const [group,setGroup]=useState<Group>('all'), [query,setQuery]=useState(''),[scope,setScope]=useState('')
  const [active,setActive]=useState(''),[limit,setLimit]=useState(50)
@@ -95,19 +103,25 @@ export function AdviceView({rows,metrics,tasks,report,title,reference,a,base}:{r
  const scoped=useMemo(()=>rows.filter(r=>(!scope||r.section===scope)&&(!query.trim()||[r.code,r.name,r.title,r.evidence,r.section,r.suggestion].join(' ').toLowerCase().includes(query.trim().toLowerCase()))),[rows,query,scope])
  const shown=useMemo(()=>scoped.filter(r=>group==='all'||r.group===group),[scoped,group])
  const chosen=shown.find(r=>r.key===active)||shown[0]
- const [printAll,setPrintAll]=useState(false)
- const printed=printAll?shown:shown.slice(0,limit)
- useEffect(()=>{
-  if(!printAll)return
-  const t=setTimeout(()=>{printReport('cqa-print',{title:'CPMreview - Schedule recommendations',footerLabel:'CPMreview'});setPrintAll(false)},40)
-  return ()=>clearTimeout(t)
- },[printAll])
+ const [full,setFull]=useState(false)
+ const visible=shown.slice(0,limit)
  const list=view!=='dcma'
  const summary=[labels[group],scope,query].filter(Boolean).join(' · ')
  const partial=!Array.isArray(a?.traceRelationships)||a.traceRelationships.length===0
+ const printDoc=useMemo(()=>recommendationDocument({
+   project:project||title,version,dataDate,reference,filter:[group==='all'?'':labels[group],scope,query.trim()&&'Search “'+query.trim()+'”'].filter(Boolean).join(' · '),
+   rows:shown,tasks,metrics,partial,baseline:base,mode:!list?'dcma':full?'all':'summary'
+ }),[project,title,version,dataDate,reference,group,scope,query,shown,tasks,metrics,partial,base,list,full])
  return <>
- <div className="cqa-row cqa-tools"><div className="cqa-row">{(['advice','dcma','report'] as const).map((id,i)=><button key={id} aria-pressed={view===id} onClick={()=>{setView(id);setLimit(50)}}>{['Recommendations','DCMA 14','Report preview'][i]}</button>)}</div>
- <button className="cqa-print-button" onClick={()=>{if(view==='advice')setView('report');setPrintAll(true)}} disabled={printAll}><Printer size={15}/>{printAll?'Preparing…':'Print / Save PDF'}</button></div>
+ <div className="cqa-row cqa-tools"><div className="cqa-row">{(['advice','dcma','report'] as const).map((id,i)=><button key={id} aria-pressed={view===id} onClick={()=>{setView(id);setLimit(50)}}>{['Recommendations','DCMA 14','Finding details'][i]}</button>)}</div>
+ <div className="cqa-row">
+ {list&&<label>Print scope
+  <select aria-label="Print scope" value={full?'all':'summary'} onChange={event=>setFull(event.target.value==='all')}>
+   <option value="summary">Summary by category</option>
+   <option value="all">All matching findings ({count(shown.length)})</option>
+  </select></label>}
+ <button type="button" className="cqa-print-button" onClick={()=>openReport(printDoc)}><Printer size={15}/>Print / Save PDF</button></div></div>
+ <NativeReport document={printDoc}/>
  {list&&<>
  <div className="cqa-cards">{(Object.keys(labels) as Group[]).map(k=>{const Icon=icons[k];return <button key={k} aria-pressed={group===k} onClick={()=>{setGroup(k);setActive('');setLimit(50)}}><span><Icon size={16}/>{labels[k]}</span><b>{count(k==='all'?scoped.length:scoped.filter(r=>r.group===k).length)}</b></button>})}</div>
  <div className="cqa-row cqa-filter"><label><Search size={16}/><input value={query} type="search" aria-label="Search recommendations" placeholder="Find an activity, ID or recommendation" onChange={e=>{setQuery(e.target.value);setLimit(50);setActive('')}}/></label>
@@ -126,11 +140,11 @@ export function AdviceView({rows,metrics,tasks,report,title,reference,a,base}:{r
  <p>{title}{reference?'　·　Compared with '+reference:''}</p>
  <p>The team can review each suggestion against site conditions. No schedule data has been changed.</p>
  {partial&&<p>Links unavailable. Check the export before relying on sequence and logic results.</p>}
- {list?<><p>{summary}　·　{count(shown.length)} recommendations</p>{printed.map(row=><Detail row={row} key={row.key} tasks={tasks}/>)}</>:
+ {list?<><p>{summary}　·　{count(shown.length)} recommendations</p>{visible.map(row=><Detail row={row} key={row.key} tasks={tasks}/>)}</>:
  <><p>The 14 indicators describe the available data. Each row identifies its calculation limits.{base?'':' Choose a baseline or rebaseline as the comparison for baseline measures.'}</p>
  {metrics.map((m,i)=><section key={m.label}><div className="cqa-row"><h3>{i+1}. {m.label}</h3><strong>{m.value}</strong></div><p>{m.basis}</p><p>{m.suggestion}</p>
  {m.ids.length>0&&<details><summary>Example activities · {m.ids.length.toLocaleString('en-US')}</summary><ul>{m.ids.map((id,j)=>{const task=tasks.get(id);return <li key={id+'-'+j}>{task?.task_code||id}　{task?.task_name}</li>})}</ul></details>}</section>)}</>}
- </div>{list&&limit<shown.length&&<button className="cqa-more" onClick={()=>setLimit(n=>n+50)}>Show more · Print includes all matches</button>}</>}
+ </div>{list&&limit<shown.length&&<button className="cqa-more" onClick={()=>setLimit(n=>n+50)}>Show more · {count(visible.length)} of {count(shown.length)} shown</button>}</>}
  <p className="cqa-note">The project team chooses which suggestions to apply. A connection alone cannot establish the controlling path or the number of days affected.</p>
  </>
 }

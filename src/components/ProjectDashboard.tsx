@@ -1,6 +1,7 @@
 'use client'
 import {Printer} from 'lucide-react'
-import {printProjectSheet} from '@/lib/printProjectSheet'
+import {openReport,NativeReport} from '@/components/ReportPrint'
+import {dashboardReport,reportDate} from '@/lib/dashboardPrint'
 
 import {useMemo,useState,useEffect} from 'react'
 import {useSearchParams, useRouter} from 'next/navigation'
@@ -18,8 +19,8 @@ import TrackerActivityPanel from './TrackerActivityPanel'
 import DashboardList from './DashboardList'
 import {CriticalEvents,SectionHealth} from './DashboardDaily'
 import TeamActions from './TeamActions'
-import {userSaveToday} from '@/lib/teamActions'
-import DashboardMilestoneAlerts from './DashboardMilestoneAlerts'
+import {actionItems,actionStamp,userSaveToday} from '@/lib/teamActions'
+import {useDashboardMilestoneAlerts} from './DashboardMilestoneAlerts'
 import {ScheduleCurve,LookaheadBars} from './DashboardCharts'
 import SubmissionHistory from './SubmissionHistory'
 
@@ -111,35 +112,51 @@ function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
   const priority=dated.filter(r=>!!r.target)
   const visibleMilestones=(priority.length?priority:dated).slice(0,3)
   const pct=scoped.length?(completed.length/scoped.length*100).toFixed(1)+'%':'—'
-  function printDashboard(){
+  const alerts=useDashboardMilestoneAlerts({
+    version,scoped,rows,today,project,base,prior,critical:rule.check,rule:rule.label,open:show,follow:goToAction,canEdit:p.canEdit
+  })
+  function dashboardDocument(){
     const projectName=project.projectId||project.name
     const comparison=ready?[
       fmt(stats.later.length)+' later',fmt(stats.earlier.length)+' earlier',fmt(stats.same.length)+' unchanged',
       fmt(stats.added.length)+' added',!section&&fmt(removed.length)+' removed',fmt(stats.excluded.length)+' to verify'
     ].filter(Boolean).join(' · '):'No comparison data available.'
-    printProjectSheet({
-      project:projectName,title:'Project dashboard',
-      context:['Schedule · '+title(version),[caption,phase||'All groups',index.labels.get(section)||'All sections'].join(' · '),
-        ageLabel(dd,today),rule.label+info],
-      sections:[
-        {heading:'Progress and schedule indicators',entries:[
-          {title:pct+' complete · '+fmt(completed.length)+' of '+fmt(scoped.length)+' activities'},
-          ...tiles.map(t=>({title:t.name+' · '+(t.unknown?'Data unavailable':fmt(t.items.length)),meta:t.unknown?'':t.hint})),
-          {title:'Schedule trend · '+title(compare),text:comparison},
-        ]},
-        {heading:'Key milestones · '+(phase||milestoneGroup||'All groups'),entries:visibleMilestones.map(r=>({
-          title:r.code+' · '+r.t.task_name,meta:[r.phase,date(r.event),ready&&changeLabel(r[ref].deltaEvent)].filter(Boolean).join(' · ')
-        })),empty:'No dated open milestones.'},
-        {heading:'Seven-day lookahead',entries:next.map(d=>({title:date(d.date)+' · '+fmt(d.starts)+' starts · '+fmt(d.finishes)+' finishes · '+fmt(d.criticalEnds.length)+' critical finishes'}))},
-        {heading:'Critical starts and finishes · '+caption,entries:focus.map(r=>({
-          title:r.code+' · '+r.t.task_name,meta:[r.phase,r.status,'Start '+date(r.start),'Finish '+date(r.finish),
-            r.tf===null?'Float unavailable':'Float '+(r.tf===0&&Number(r.t.total_float_hr_cnt)?r.t.total_float_hr_cnt+' h':r.tf+' working days')].filter(Boolean).join(' · ')
-        })),empty:noCriticalData?'Criticality data unavailable.':'No critical starts or finishes in the selected period.'},
-        {heading:'Open critical activities by section',entries:summary.groups.map(g=>({title:g.name,meta:fmt(g.all.length)+' overall · '+fmt(g.period.length)+' in selected period'})),
-          empty:noCriticalData?'Criticality data unavailable.':'No critical activities in this scope.'},
-      ],
+    const printPeriod=start===end?reportDate(start):reportDate(start)+' – '+reportDate(end)
+    const freshness=ageLabel(dd,today).split(' · ')[1]
+    const filtered=!!(phase||section)
+    const scopedIds=new Set(scoped.map(id))
+    const actions=actionItems(project.controlBasis?.trackerActions,rows,today,p.actor?.id)
+      .filter(a=>a.state!=='Closed'&&(!filtered||!!a.task&&scopedIds.has(a.task)))
+      .sort((a,b)=>Number(b.overdue)-Number(a.overdue)||(a.due||'9999').localeCompare(b.due||'9999'))
+    return dashboardReport({
+      project:projectName,version:label(version),dataDate:reportDate(dd),
+      subtitle:[printPeriod,phase||'All groups',index.labels.get(section)||'All sections'].join(' · '),
+      period:printPeriod,rule:rule.label+info,unavailable:noCriticalData,
+      alerts:alerts.printData(),comparison:[compare&&(ref==='bl'?'Baseline':'Previous update'),compare&&label(compare),compare&&reportDate(scheduleDataDate(compare)),comparison].filter(Boolean).join(' · '),
+      actionScope:['Open and blocked',filtered?'Matched activities in scope':'All schedule versions',reportDate(today)].join(' · '),
+      actions:actions.map(a=>({
+        code:a.code,name:a.name,group:a.group,note:a.note,owner:a.owner,due:a.due,status:a.state,overdue:a.overdue,
+        saved:[a.editor?.replace(/^(?:control[\s-]*lens|cpmreview)\s+support$/i,'CPMreview Support'),a.time&&actionStamp(a.time)].filter(Boolean).join(' · '),
+        unmatched:a.unmatched
+      })),
+      events:focus.map(r=>({
+        code:r.code,name:r.t.task_name,group:r.phase,status:r.status,start:r.start,finish:r.finish,
+        float:r.tf===null?'—':r.tf===0&&Number(r.t.total_float_hr_cnt)?r.t.total_float_hr_cnt+' h':String(r.tf)
+      })),
+      summary:{
+        complete:[pct+' complete',fmt(completed.length)+' of '+fmt(scoped.length)+' activities',
+          freshness&&'Schedule age as of '+reportDate(today)+' · '+freshness].filter(Boolean).join(' · '),
+        tiles:tiles.map(t=>({label:t.name,value:t.unknown?'—':fmt(t.items.length),hint:t.unknown?'Data unavailable':t.hint})),
+        milestoneGroup:phase||milestoneGroup||'All groups',milestoneCount:dated.length,
+        milestones:visibleMilestones.map(r=>({
+          code:r.code,name:r.t.task_name,group:r.phase,date:r.event,change:ready?changeLabel(r[ref].deltaEvent):'—'
+        })),
+        week:next.map(d=>({date:d.date,starts:d.starts,finishes:d.finishes,critical:noCriticalData?undefined:d.criticalEnds.length})),
+        groups:summary.groups.map(g=>({name:g.name,critical:g.all.length,period:g.period.length}))
+      }
     })
   }
+  function printDashboard(){openReport(dashboardDocument())}
   const overview=<section className="pd-summary" aria-label="Progress and key milestones">
     <button className="pd-complete" onClick={()=>select('Completed activities',completed,'Each completed activity counts once, including milestones.')}>
       <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
@@ -167,12 +184,12 @@ function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
       {!visibleMilestones.length&&<small>No dated open milestones</small>}
     </div>
   </section>
-  return <div className="pd-wrap">
+  return <><NativeReport document={dashboardDocument}/><div className="pd-wrap">
     <div className="pd-top" data-navigation-controls>
       <div><h1>Project dashboard</h1><div className="pd-heading"><span>{caption}</span>
         <span className={today!==dd?'pd-age':''}><Clock3 size={14}/>{ageLabel(dd,today)}</span></div></div>
       <div className="pd-options">
-        <button type="button" className="pd-actions-jump" onClick={printDashboard} title="Print a summary of this dashboard and all critical starts and finishes in the selected period"><Printer size={16}/>Print / PDF</button>
+        <button type="button" className="pd-actions-jump" onClick={printDashboard} title="Print dashboard indicators, filtered milestone alerts, open and blocked actions, and all critical starts and finishes"><Printer size={16}/>Print / PDF</button>
         <button className="pd-actions-jump" onClick={p.openBrief}><ClipboardList size={16}/>Meeting brief</button>
         <button className="pd-actions-jump" onClick={()=>reveal(n=>n+1)}>
           <ListChecks size={16}/>Team actions <b>{myCount?fmt(myCount)+' mine today':fmt(savedActions.length)}</b>
@@ -199,8 +216,7 @@ function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
     {!!summary.unresolved.length&&<button className="pd-link" onClick={()=>select('Unresolved predecessors',summary.unresolved,'A predecessor is outside the available activity records.')}>
       {fmt(summary.unresolved.length)} open items with unresolved predecessors {arrow}</button>}
     {overview}
-    <DashboardMilestoneAlerts version={version} scoped={scoped} rows={rows} today={today} project={project} base={base} prior={prior}
-      critical={rule.check} rule={rule.label} open={show} follow={goToAction} canEdit={p.canEdit}/>
+    {alerts.panel}
     <TeamActions schedule={title(version)} key={actionsView} project={project} rows={rows} userId={p.actor?.id} reveal={actionsView} onOpen={goToAction}/>
     <div className="pd-grid">
       <CriticalEvents key={[start,end,phase,section,version.id].join('|')} rows={focus} start={start} end={end}
@@ -255,5 +271,5 @@ function DailyDashboard(p:DashboardSource & {openBrief:()=>void}){
         select(branch?.name||'All sections',branch?rows.filter(r=>tree.nodes.get(tree.byTask.get(id(r))||'')?.trail.includes(key)):rows,'All activities in this WBS branch')
       }}/>}
     {history&&<SubmissionHistory project={project} version={version} keep={[version.id,base?.id,prior?.id].filter((x):x is string=>!!x)} load={p.load} onClose={()=>showHistory(false)}/>}
-  </div>
+  </div></>
 }

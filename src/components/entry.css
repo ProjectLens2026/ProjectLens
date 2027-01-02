@@ -11,7 +11,6 @@
 .lp-entry small{display:block;color:var(--body);margin-top:6px}
 .lp-entry :is(form,.lp-entry-switch) a,.lp-entry a.lp-entry-sample{display:inline-flex;align-items:center;gap:6px;color:var(--brand);font-size:14px;font-weight:650}
 .lp-entry form a{margin-top:8px}
-.lp-entry a:hover:not(.lp-btn,.lp-brand){text-decoration:underline}
 .lp-entry .lp-btn{width:100%;gap:10px;margin-top:22px}
 .lp-entry .lp-btn:disabled{opacity:.65}
 .lp-entry .lp-btn svg{color:inherit!important}
@@ -31,3 +30,10 @@
 }
 .lp-entry p.lp-entry-saved{margin:14px 0 0;border:1px solid #bcdfd3;background:#edf9f5;color:#08664d;border-radius:7px;padding:10px 14px;font-weight:650;font-size:14px}
 .lp-identity{overflow-wrap:anywhere}
+
+.lp.lp-entry{min-height:100svh;justify-content:flex-start;gap:26px;padding-top:clamp(30px,9svh,96px);background:#f4f7fb}
+.lp-entry h1{font-size:clamp(22px,5.5vw,26px);letter-spacing:-.03em;margin-bottom:12px}
+.lp-entry section{border-radius:13px;padding-block:27px;box-shadow:0 8px 26px #153b6910}
+.lp-entry .lp-btn{min-height:48px}
+.lp.lp-entry .lp-entry-sample{font-size:14px;min-height:38px}
+@media(max-height:710px){.lp.lp-entry{gap:16px;padding-block:20px}}

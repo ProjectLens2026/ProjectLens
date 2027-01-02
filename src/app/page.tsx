@@ -34,9 +34,9 @@ export default async function Home() {
   const plans = [
     { name: 'Free', intro: 'One project', icon: Folder, link: '/start', cta: action,
       features: ['Baseline vs. latest update', 'Today’s critical starts and finishes', '14-day lookahead', 'Five biggest milestone delays'] },
-    { name: 'Pro', intro: 'For one project team', icon: GanttChart, link: PRO_HREF, cta: 'Start free and ask about Pro',
+    { name: 'Pro', intro: 'For one project team', icon: GanttChart, link: PRO_HREF, cta: ready ? 'Start free and ask about Pro' : 'Check Pro availability',
       plus: 'Everything in Free, plus', features: ['Project Tracker and Filters', 'Full milestone history and variance', 'Critical and float paths', 'Team actions, meeting briefs and exports'] },
-    { name: 'Company', intro: 'For multiple projects', icon: Building2, link: COMPANY_HREF, cta: 'Start free and ask about Company',
+    { name: 'Company', intro: 'For multiple projects', icon: Building2, link: COMPANY_HREF, cta: ready ? 'Start free and ask about Company' : 'Check Company availability',
       plus: 'Everything in Pro, plus', features: ['Portfolio dashboard', 'Multiple projects and groups', 'Team invitations', 'Company roles and project access'] },
   ]
   return <div className="lp">
@@ -46,7 +46,7 @@ export default async function Home() {
         <nav aria-label="Explore CPMreview">
           <a href="#how">How it works</a><a href="#plans">Plans</a><a href="#company">For companies</a>
         </nav>
-        <div className="lp-account"><a href="/login">Sign in</a><a href="/start" className="lp-btn">{ready ? 'Start free' : 'Check signup'}</a></div>
+        <div className="lp-account"><a href="/login">Sign in</a><a href={ready?'/start':'/sample'} className="lp-btn">{ready ? 'Start free' : 'View sample'}</a></div>
       </div>
     </header>
     <main>
@@ -56,8 +56,8 @@ export default async function Home() {
             <p className="lp-tag">Construction schedule tracking</p>
             <h1>See what slipped.<br /><span>Know what to ask.</span></h1>
             <p className="lp-body"><strong>No P6 experience? No problem.</strong> Upload the schedule your contractor sends you. CPMreview shows what’s due next. Compare it with your baseline to see what slipped before your next site meeting.</p>
-            <div className="lp-buttons"><a className="lp-btn" href="/start">{action}</a>
-              <a className="lp-btn lp-outline" href="/sample">Explore sample project</a></div>
+            <div className="lp-buttons"><a className="lp-btn" href={ready?'/start':'/sample'}>{ready?action:'Explore sample project'}</a>
+              <a className="lp-btn lp-outline" href={ready?'/sample':'#plans'}>{ready?'Explore sample project':'Compare plans'}</a></div>
             <p className="lp-support">Primavera P6 (.xer) <span>·</span> Microsoft Project (.xml)</p>
           </div>
           <Preview />
@@ -76,7 +76,7 @@ export default async function Home() {
       <section id="plans" className="lp-plans">
         <div className="lp-wrap">
           <h2>Start with one project.</h2>
-          <p>Every new account starts on Free. Choose Pro or Company to tell us which features you need.</p>
+          <p>{ready?'Every new account starts on Free. Choose Pro or Company to tell us which features you need.':'New registrations are paused. Explore the sample project without an account.'}</p>
           <div className="lp-cards">
             {plans.map(({name,intro,icon: Icon,link,cta,plus,features}) =>
               <article key={name} id={name === 'Company' ? 'company' : undefined}>

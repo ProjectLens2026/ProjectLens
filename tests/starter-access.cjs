@@ -79,7 +79,8 @@ async function submitForms(){
   disabled=true
   const retry=await submit(true,'pro')
   assert(!find(retry,'form'))
-  assert.equal(find(find(retry,'section'),'a').props.href,'/start?plan=pro')
+  assert.equal(find(find(retry,'section'),'a').props.href,'/sample')
+  assert.equal(React.Children.toArray(retry.props.children).at(-1).props.href,'/start?plan=pro')
   disabled=false
   session={};account={id:'user'}
   await submit(false,'pro')
@@ -161,6 +162,8 @@ async function test(){
  const paused=render(await start({searchParams:{plan:'company'}}))
  assert(paused.includes('Check again')&&paused.includes('href="/start?plan=company"')&&paused.includes('href="/sample"'))
  assert(!paused.includes('mailto:'))
+ assert(paused.includes('New registrations are paused')&&paused.includes('href="/login?plan=company"'))
+ assert.equal((paused.match(/href="\/sample"/g)||[]).length,1)
  assert(render(await login({searchParams:{}})).includes('type="password"'))
  assert(!render(await start({})).includes('type="password"'))
  process.env.CPMREVIEW_STARTER_ENABLED='true'

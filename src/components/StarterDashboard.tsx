@@ -217,7 +217,7 @@ export default function StarterDashboard({sample=false,signupOpen=true}:{sample?
         <Mark light/>
         CPM<span>review</span>
       </a>
-      {sample?<a className="st-button" href="/start">{signupOpen?'Start one project free':'Check signup'} <ArrowRight/></a>:
+      {sample?<a className="st-button" href={signupOpen?'/start':'/login'}>{signupOpen?'Start one project free':'Sign in'} <ArrowRight/></a>:
       <button className="st-signout" onClick={signOut}><LogOut/> Sign out</button>}
     </div></header>
     <main className="st-content">
